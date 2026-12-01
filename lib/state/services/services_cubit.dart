@@ -25,7 +25,15 @@ class ServicesCubit extends Cubit<ServicesState> {
       message: '',
     ));
 
-    final coords = state.sortByDistance ? await location() : null;
+    // Location is best-effort: a denial must not block the catalogue.
+    ({double lat, double lng})? coords;
+    if (state.sortByDistance) {
+      try {
+        coords = await location();
+      } on Object catch (_) {
+        coords = null;
+      }
+    }
 
     try {
       final result = await repository.getServices(

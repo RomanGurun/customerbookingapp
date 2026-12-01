@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../data/native/location_service.dart';
 import '../../data/repository.dart';
 import '../../state/connectivity/connectivity_cubit.dart';
 import '../../state/services/services_cubit.dart';
@@ -31,7 +32,7 @@ class _ServiceListPageState extends State<ServiceListPage> {
     return BlocProvider<ServicesCubit>(
       create: (context) => ServicesCubit(
         repository: context.read<Repository>(),
-        location: () async => const (lat: 51.5072, lng: -0.1276),
+        location: () => context.read<LocationService>().current(),
       ),
       child: Builder(
         builder: (context) {

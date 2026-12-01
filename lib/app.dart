@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'core/auth/unauthorized_bus.dart';
 import 'core/connectivity/connectivity_service.dart';
 import 'data/local/hive_cache.dart';
+import 'data/native/location_service.dart';
+import 'data/native/native_events.dart';
 import 'data/repository.dart';
 import 'data/secure_token_store.dart';
 import 'state/connectivity/connectivity_cubit.dart';
@@ -13,6 +15,7 @@ import 'ui/auth/register_page.dart';
 import 'ui/bookings/booking_create_page.dart';
 import 'ui/bookings/booking_detail_page.dart';
 import 'ui/common/app_theme.dart';
+import 'ui/common/native_event_coordinator.dart';
 import 'ui/home/home_page.dart';
 import 'ui/profile/profile_page.dart';
 import 'ui/services/nearby_page.dart';
@@ -27,6 +30,8 @@ class ServeEasyApp extends StatelessWidget {
     required this.tokenStore,
     required this.connectivity,
     required this.unauthorizedBus,
+    required this.location,
+    required this.nativeEvents,
   });
 
   final Repository repository;
@@ -34,6 +39,10 @@ class ServeEasyApp extends StatelessWidget {
   final SecureTokenStore tokenStore;
   final ConnectivityService connectivity;
   final UnauthorizedBus unauthorizedBus;
+  final LocationService location;
+  final NativeEventBridge nativeEvents;
+
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
 
   @override
   Widget build(BuildContext context) {
