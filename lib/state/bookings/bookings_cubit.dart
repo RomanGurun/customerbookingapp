@@ -1,0 +1,123 @@
+import 'dart:async';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../core/errors/failure.dart';
+import '../../core/logger/app_logger.dart';
+import '../../data/models/booking.dart';
+import '../../data/models/booking_status.dart';
+import '../../data/realtime/booking_event.dart';
+import '../../data/repository.dart';
+import 'bookings_state.dart';
+
+class BookingsCubit extends Cubit<BookingsState> {
+  BookingsCubit({required this.repository}) : super(const BookingsState()) {
+    _eventSub = repository.statusEvents.listen(_onStatusEvent);
+    load();
+  }
+
+  BookingsCubit.withState({
+    required BookingsState initialState,
+    required this.repository,
+  }) : super(initialState) {
+    _eventSub = repository.statusEvents.listen(_onStatusEvent);
+  }
+
+  final Repository repository;
+  StreamSubscription<BookingStatusEvent>? _eventSub;
+
+  Future<void> load({String? filter}) async {
+    final selected = filter ?? state.filter;
+    emit(state.copyWith(
+      status: BookingsStatus.loading,
+      filter: selected,
+      offline: false,
+      message: '',
+    ));
+    try {
+      final result = await repository.getBookings(status: selected);
+      emit(state.copyWith(
+        status: BookingsStatus.success,
+        items: result.items,
+        lastSynced: DateTime.now(),
+      ));
+    } on Failure catch (failure) {
+      emit(state.copyWith(
+        status: BookingsStatus.failure,
+        offline: failure is NetworkFailure,
+        message: failure.message,
+      ));
+    }
+  }
+
+  Future<void> refresh() => load();
+
+  Future<void> setFilter(String filter) => load(filter: filter);
+
+  Future<Booking?> createBooking({
+    required String serviceId,
+    required DateTime date,
+    required String slotId,
+    required String notes,
+  }) async {
+    try {
+      final booking = await repository.createBooking(
+        serviceId: serviceId,
+        date: date,
+        slotId: slotId,
+        notes: notes,
+      );
+      await refresh();
+      return booking;
+    } on Failure catch (failure) {
+      emit(state.copyWith(
+          message: failure.message, offline: failure is NetworkFailure));
+      return null;
+    }
+  }
+
+  Future<bool> cancel(String id) async {
+    try {
+      await repository.cancelBooking(id);
+      await refresh();
+      return true;
+    } on Failure catch (failure) {
+      emit(state.copyWith(
+          message: failure.message, offline: failure is NetworkFailure));
+      return false;
+    }
+  }
+
+  void _onStatusEvent(BookingStatusEvent event) {
+    AppLogger.instance.info(
+      'Live status ${event.bookingId} -> ${event.status.wireValue}',
+      tag: 'ws',
+    );
+    final index = state.items.indexWhere((item) => item.id == event.bookingId);
+    if (index == -1) {
+      unawaited(refresh());
+      return;
+    }
+    final updated = state.items[index].copyWith(
+      status: event.status,
+      updatedAt: event.updatedAt,
+      timeline: [
+        ...state.items[index].timeline,
+        ...[],
+      ],
+    );
+    final items = List<Booking>.of(state.items);
+    items[index] = updated;
+    emit(state.copyWith(items: items, lastSynced: DateTime.now()));
+  }
+
+  @override
+  Future<void> close() async {
+    await _eventSub?.cancel();
+    return super.close();
+  }
+}
+
+extension BookingFilterX on BookingStatus {
+  String get tabKey => wireValue;
+}
