@@ -1,0 +1,55 @@
+import 'realtime/booking_event.dart';
+import 'models/auth_session.dart';
+import 'models/booking.dart';
+import 'models/booking_status.dart';
+import 'models/paged.dart';
+import 'models/service_model.dart';
+import 'models/slot.dart';
+
+abstract class Repository {
+  Future<AuthSession> login({required String email, required String password});
+
+  Future<AuthSession> register({
+    required String name,
+    required String email,
+    required String password,
+  });
+
+  Future<void> logout();
+
+  Future<Paged<ServiceModel>> getServices({
+    int page = 1,
+    int size = 20,
+    String? q,
+    String? category,
+    double? minPrice,
+    double? maxPrice,
+    double? lat,
+    double? lng,
+    bool sortByDistance = false,
+  });
+
+  Future<ServiceModel> getService(String id);
+
+  Future<List<Slot>> getSlots(String serviceId, DateTime date);
+
+  Future<Booking> createBooking({
+    required String serviceId,
+    required DateTime date,
+    required String slotId,
+    required String notes,
+  });
+
+  Future<Paged<Booking>> getBookings({String? status, int page = 1});
+
+  Future<Booking> getBooking(String id);
+
+  Future<Booking> cancelBooking(String id);
+
+  Future<void> registerDevice(String token);
+
+  Stream<BookingStatusEvent> get statusEvents;
+
+  /// Dev-only helper so reviewers can trigger a live status change.
+  void emitMockStatus({required String bookingId, required BookingStatus status});
+}

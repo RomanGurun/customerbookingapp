@@ -1,0 +1,335 @@
+import 'dart:convert';
+
+import '../../../core/errors/failure.dart';
+import '../../../core/logger/app_logger.dart';
+import '../../../domain/booking_rules.dart';
+import '../../models/auth_session.dart';
+import '../../models/booking.dart';
+import '../../models/booking_status.dart';
+import '../../models/paged.dart';
+import '../../models/service_model.dart';
+import '../../models/slot.dart';
+import '../../realtime/booking_event.dart';
+import '../../realtime/realtime_client.dart';
+import '../../repository.dart';
+import '../../secure_token_store.dart';
+import 'mock_data.dart';
+
+/// In-app fake API implementing the contract from the assessment.
+class MockRepository implements Repository {
+  MockRepository({
+    required this.tokenStore,
+    required this.realtime,
+    this.latency = const Duration(milliseconds: 250),
+  }) {
+    _resetData();
+  }
+
+  final SecureTokenStore tokenStore;
+  final RealtimeClient realtime;
+  final Duration latency;
+
+  late List<Map<String, dynamic>> _services;
+  late List<Map<String, dynamic>> _slots;
+  late List<Map<String, dynamic>> _bookings;
+
+  void _resetData() {
+    _services = _clone(buildMockServices());
+    _slots = _clone(buildMockSlots());
+    _bookings = _clone(buildMockBookings());
+  }
+
+  List<Map<String, dynamic>> _clone(List<Map<String, dynamic>> source) =>
+      (jsonDecode(jsonEncode(source)) as List<dynamic>)
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+
+  Future<T> _delay<T>(T value) async {
+    await Future<void>.delayed(latency);
+    return value;
+  }
+
+  Future<T> _fail<T>(Failure failure) async {
+    await Future<void>.delayed(latency);
+    throw failure;
+  }
+
+  static final _emailPattern = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+
+  @override
+  Future<AuthSession> login({
+    required String email,
+    required String password,
+  }) async {
+    if (!_emailPattern.hasMatch(email) || password.length < 8) {
+      return _fail(const ValidationFailure('Invalid email or short password'));
+    }
+    if (email.toLowerCase() == 'expired@serveeasy.test') {
+      return _fail(const UnauthorizedFailure('Token expired'));
+    }
+
+    final session = AuthSession(
+      user: User(
+        id: 'u1',
+        name: email.split('@').first,
+        email: email,
+        role: 'CUSTOMER',
+      ),
+      token: 'mock-jwt-$email',
+      expiresIn: 3600,
+    );
+    await tokenStore.saveToken(session.token);
+    AppLogger.instance.info('Mock login succeeded', tag: 'auth');
+    return _delay(session);
+  }
+
+  @override
+  Future<AuthSession> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    if (name.trim().isEmpty || !_emailPattern.hasMatch(email) || password.length < 8) {
+      return _fail(const ValidationFailure('Please check the registration form'));
+    }
+    if (email.toLowerCase().contains('exists')) {
+      return _fail(const ValidationFailure('An account already exists'));
+    }
+    final session = AuthSession(
+      user: User(id: 'u2', name: name.trim(), email: email, role: 'CUSTOMER'),
+      token: 'mock-jwt-$email',
+      expiresIn: 3600,
+    );
+    await tokenStore.saveToken(session.token);
+    return _delay(session);
+  }
+
+  @override
+  Future<void> logout() async {
+    await tokenStore.deleteToken();
+    return _delay(null);
+  }
+
+  @override
+  Future<Paged<ServiceModel>> getServices({
+    int page = 1,
+    int size = 20,
+    String? q,
+    String? category,
+    double? minPrice,
+    double? maxPrice,
+    double? lat,
+    double? lng,
+    bool sortByDistance = false,
+  }) async {
+    if (q == 'boom') {
+      return _fail(const ServerFailure('Server error. Please retry.'));
+    }
+
+    var items = _services.where((item) => item['active'] == true).toList();
+
+    if (q != null && q.trim().isNotEmpty) {
+      final needle = q.toLowerCase();
+      items = items
+          .where((item) => (item['name'] as String).toLowerCase().contains(needle))
+          .toList();
+    }
+    if (category != null && category != 'All') {
+      items = items.where((item) => item['category'] == category).toList();
+    }
+    if (minPrice != null) {
+      items = items.where((item) => (item['price'] as num) >= minPrice).toList();
+    }
+    if (maxPrice != null) {
+      items = items.where((item) => (item['price'] as num) <= maxPrice).toList();
+    }
+
+    if (sortByDistance && lat != null && lng != null) {
+      items.sort((a, b) {
+        final aLocation = Map<String, dynamic>.from(a['provider_location'] as Map);
+        final bLocation = Map<String, dynamic>.from(b['provider_location'] as Map);
+        final aDistance = _distance(lat, lng, aLocation['lat'] as num, aLocation['lng'] as num);
+        final bDistance = _distance(lat, lng, bLocation['lat'] as num, bLocation['lng'] as num);
+        return aDistance.compareTo(bDistance);
+      });
+    }
+
+    final total = items.length;
+    final start = ((page - 1) * size).clamp(0, total) as int;
+    final end = (start + size).clamp(0, total) as int;
+    final paged = Paged<ServiceModel>(
+      items: items
+          .sublist(start, end)
+          .map((item) => ServiceModel.fromJson(item))
+          .toList(),
+      page: page,
+      total: total,
+    );
+    return _delay(paged);
+  }
+
+  double _distance(num lat1, num lng1, num lat2, num lng2) {
+    final dx = (lat1 - lat2).toDouble();
+    final dy = (lng1 - lng2).toDouble();
+    return dx * dx + dy * dy;
+  }
+
+  @override
+  Future<ServiceModel> getService(String id) async {
+    if (id == 'missing') {
+      return _fail(const NotFoundFailure('Service not found'));
+    }
+    final item = _services.firstWhere(
+      (service) => service['id'] == id,
+      orElse: () => throw const NotFoundFailure('Service not found'),
+    );
+    return _delay(ServiceModel.fromJson(item));
+  }
+
+  @override
+  Future<List<Slot>> getSlots(String serviceId, DateTime date) async {
+    final key =
+        '${date.year.toString().padLeft(4, '0')}-'
+        '${date.month.toString().padLeft(2, '0')}-'
+        '${date.day.toString().padLeft(2, '0')}';
+    final slots = _slots
+        .where((slot) => slot['service_id'] == serviceId && slot['date'] == key)
+        .map((slot) => Slot.fromJson(slot))
+        .toList();
+    return _delay(slots);
+  }
+
+  @override
+  Future<Booking> createBooking({
+    required String serviceId,
+    required DateTime date,
+    required String slotId,
+    required String notes,
+  }) async {
+    if (slotId == 'taken') {
+      return _fail(const ConflictFailure('This slot was just taken'));
+    }
+
+    final slot = _slots.firstWhere(
+      (item) => item['id'] == slotId,
+      orElse: () => throw const NotFoundFailure('Slot not found'),
+    );
+    if (slot['available'] != true) {
+      return _fail(const ConflictFailure('This slot is no longer available'));
+    }
+
+    slot['available'] = false;
+    final service = await getService(serviceId);
+    final json = <String, dynamic>{
+      'id': 'b${_bookings.length + 1}',
+      'service_id': serviceId,
+      'service_name': service.name,
+      'customer_name': 'You',
+      'date': date.toIso8601String(),
+      'slot': slot,
+      'status': 'PENDING',
+      'notes': notes,
+      'address': '12 Baker Street, London',
+      'created_at': DateTime.now().toIso8601String(),
+      'updated_at': DateTime.now().toIso8601String(),
+      'timeline': [
+        {
+          'status': 'PENDING',
+          'changed_at': DateTime.now().toIso8601String(),
+          'note': 'Booking created',
+        },
+      ],
+    };
+    _bookings.add(json);
+    AppLogger.instance.info('Mock booking created', tag: 'booking');
+    return _delay(Booking.fromJson(json));
+  }
+
+  @override
+  Future<Paged<Booking>> getBookings({String? status, int page = 1}) async {
+    var items = _bookings;
+    if (status != null && status != 'ALL') {
+      items = items.where((item) => item['status'] == status).toList();
+    }
+    final total = items.length;
+    final start = ((page - 1) * 20).clamp(0, total) as int;
+    final end = (start + 20).clamp(0, total) as int;
+    return _delay(Paged<Booking>(
+      items: items.sublist(start, end).map(Booking.fromJson).toList(),
+      page: page,
+      total: total,
+    ));
+  }
+
+  @override
+  Future<Booking> getBooking(String id) async {
+    if (id == 'missing') {
+      return _fail(const NotFoundFailure('Booking not found'));
+    }
+    final item = _bookings.firstWhere(
+      (booking) => booking['id'] == id,
+      orElse: () => throw const NotFoundFailure('Booking not found'),
+    );
+    return _delay(Booking.fromJson(item));
+  }
+
+  @override
+  Future<Booking> cancelBooking(String id) async {
+    final item = _bookings.firstWhere(
+      (booking) => booking['id'] == id,
+      orElse: () => throw const NotFoundFailure('Booking not found'),
+    );
+    final current = BookingStatusX.fromWire(item['status'] as String);
+    if (!BookingRules.canCancel(current)) {
+      return _fail(const ConflictFailure('This booking can no longer be cancelled'));
+    }
+    item['status'] = 'CANCELLED';
+    item['updated_at'] = DateTime.now().toIso8601String();
+    (item['timeline'] as List<dynamic>).add({
+      'status': 'CANCELLED',
+      'changed_at': item['updated_at'],
+      'note': 'Cancelled by customer',
+    });
+    realtime.emit(BookingStatusEvent(
+      bookingId: id,
+      status: BookingStatus.cancelled,
+      updatedAt: DateTime.parse(item['updated_at'] as String),
+    ));
+    return _delay(Booking.fromJson(item));
+  }
+
+  @override
+  Future<void> registerDevice(String token) async {
+    AppLogger.instance.info('Mock device token registered', tag: 'push');
+    return _delay(null);
+  }
+
+  @override
+  Stream<BookingStatusEvent> get statusEvents => realtime.events;
+
+  @override
+  void emitMockStatus({
+    required String bookingId,
+    required BookingStatus status,
+  }) {
+    final item = _bookings.firstWhere(
+      (booking) => booking['id'] == bookingId,
+      orElse: () => throw const NotFoundFailure('Booking not found'),
+    );
+    final current = BookingStatusX.fromWire(item['status'] as String);
+    BookingRules.assertTransition(current, status);
+
+    item['status'] = status.wireValue;
+    item['updated_at'] = DateTime.now().toIso8601String();
+    (item['timeline'] as List<dynamic>).add({
+      'status': status.wireValue,
+      'changed_at': item['updated_at'],
+      'note': 'Updated by admin (mock)',
+    });
+    realtime.emit(BookingStatusEvent(
+      bookingId: bookingId,
+      status: status,
+      updatedAt: DateTime.parse(item['updated_at'] as String),
+    ));
+  }
+}
