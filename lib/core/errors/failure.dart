@@ -63,6 +63,10 @@ class PermissionFailure extends Failure {
   const PermissionFailure(super.code, super.message);
 }
 
+class ServerFailure extends Failure {
+  const ServerFailure(super.message) : super('SERVER_ERROR');
+}
+
 class PlatformFailure extends Failure {
   const PlatformFailure(super.code, super.message);
 }

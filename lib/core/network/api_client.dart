@@ -62,7 +62,3 @@ Failure mapDioError(DioException error) {
     _ => Failure.fromCode('HTTP_$status', message),
   };
 }
-
-class ServerFailure extends Failure {
-  const ServerFailure(super.message) : super('SERVER_ERROR');
-}
