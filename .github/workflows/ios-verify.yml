@@ -1,0 +1,102 @@
+name: iOS verify + simulator evidence
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  ios:
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone, iPad]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show preinstalled Xcode
+        run: xcodebuild -version
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Install Dart packages
+        run: flutter pub get
+
+      - name: Format check
+        run: dart format --set-exit-if-changed .
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Unit + widget tests
+        run: flutter test
+
+      - name: CocoaPods
+        working-directory: ios
+        run: pod install --repo-update
+
+      - name: Build iOS simulator app
+        run: flutter build ios --simulator --no-codesign --dart-define=API_BASE_URL=mock
+
+      - name: Boot ${{ matrix.device }} simulator and capture evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          PATTERN="${{ matrix.device }}"
+          UDID=$(xcrun simctl list devices available -j \
+            | jq -r --arg p "$PATTERN" \
+              '[.devices[] | .[] | select(.name | contains($p)) | select(.isAvailable == true) | .udid][0]')
+
+          if [[ -z "$UDID" ]]; then
+            echo "No available $PATTERN simulator found"
+            exit 1
+          fi
+
+          echo "Using $PATTERN UDID: $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+
+          APP="build/ios/iphonesimulator/Runner.app"
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" com.example.serveEasy
+          sleep 5
+
+          mkdir -p docs/screenshots
+          xcrun simctl io "$UDID" screenshot "docs/screenshots/${PATTERN}-launch.png"
+
+          # Push notification test (requires AppDelegate registration in the app).
+          xcrun simctl push "$UDID" com.example.serveEasy apns/booking_confirmed.apns || true
+          sleep 2
+          xcrun simctl io "$UDID" screenshot "docs/screenshots/${PATTERN}-push.png"
+
+          # Deep-link test (requires CFBundleURLTypes in Info.plist).
+          xcrun simctl openurl "$UDID" "serveeasy://bookings/101" || true
+          sleep 2
+          xcrun simctl io "$UDID" screenshot "docs/screenshots/${PATTERN}-deeplink.png"
+
+          # Short demo recording. Stop gracefully with SIGINT.
+          xcrun simctl io "$UDID" recordVideo --codec=h264 "docs/${PATTERN}-demo.mp4" &
+          VIDEO_PID=$!
+          sleep 15
+          kill -INT "$VIDEO_PID" || true
+          wait "$VIDEO_PID" || true
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-evidence-${{ matrix.device }}
+          path: |
+            docs/screenshots/*.png
+            docs/*-demo.mp4
+          if-no-files-found: warn
