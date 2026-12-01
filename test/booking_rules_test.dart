@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:serve_easy/core/errors/failure.dart';
-import 'package:serve_easy/data/models/booking_status.dart';
-import 'package:serve_easy/domain/booking_rules.dart';
+import 'package:customer_booking/core/errors/failure.dart';
+import 'package:customer_booking/data/models/booking_status.dart';
+import 'package:customer_booking/domain/booking_rules.dart';
 
 void main() {
   group('BookingRules', () {

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:serve_easy/main.dart';
+import 'package:customer_booking/main.dart';
 
 void main() {
   testWidgets('app shell renders the ServeEasy title', (tester) async {

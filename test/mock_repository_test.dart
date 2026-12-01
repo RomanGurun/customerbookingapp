@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:serve_easy/core/errors/failure.dart';
-import 'package:serve_easy/data/models/booking_status.dart';
-import 'package:serve_easy/data/realtime/booking_event.dart';
-import 'package:serve_easy/data/realtime/realtime_client.dart';
-import 'package:serve_easy/data/remote/mock/mock_repository.dart';
-import 'package:serve_easy/data/secure_token_store.dart';
+import 'package:customer_booking/core/errors/failure.dart';
+import 'package:customer_booking/data/models/booking_status.dart';
+import 'package:customer_booking/data/realtime/booking_event.dart';
+import 'package:customer_booking/data/realtime/realtime_client.dart';
+import 'package:customer_booking/data/remote/mock/mock_repository.dart';
+import 'package:customer_booking/data/secure_token_store.dart';
 
 void main() {
   late SecureTokenStore tokenStore;

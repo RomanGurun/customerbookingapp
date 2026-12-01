@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:serve_easy/data/models/auth_session.dart';
-import 'package:serve_easy/data/models/booking.dart';
-import 'package:serve_easy/data/models/booking_status.dart';
-import 'package:serve_easy/data/models/paged.dart';
-import 'package:serve_easy/data/models/service_model.dart';
+import 'package:customer_booking/data/models/auth_session.dart';
+import 'package:customer_booking/data/models/booking.dart';
+import 'package:customer_booking/data/models/booking_status.dart';
+import 'package:customer_booking/data/models/paged.dart';
+import 'package:customer_booking/data/models/service_model.dart';
 
 void main() {
   test('parses auth session with token and role', () {
