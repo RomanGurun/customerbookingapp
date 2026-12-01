@@ -23,10 +23,10 @@ class Slot extends Equatable {
   final bool available;
 
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'start_time': startTime.toIso8601String(),
-    'available': available,
-  };
+        'id': id,
+        'start_time': startTime.toIso8601String(),
+        'available': available,
+      };
 
   @override
   List<Object?> get props => [id, startTime, available];

@@ -86,7 +86,8 @@ class WebSocketRealtimeClient implements RealtimeClient {
       final decoded = jsonDecode(raw as String) as Map<String, dynamic>;
       _controller.add(BookingStatusEvent.fromJson(decoded));
     } on Object catch (error) {
-      AppLogger.instance.warning('Ignored bad WebSocket payload: $error', tag: 'ws');
+      AppLogger.instance
+          .warning('Ignored bad WebSocket payload: $error', tag: 'ws');
     }
   }
 
@@ -114,7 +115,8 @@ class WebSocketRealtimeClient implements RealtimeClient {
 
   @override
   void emit(BookingStatusEvent event) {
-    AppLogger.instance.debug('Real client does not emit mock events', tag: 'ws');
+    AppLogger.instance
+        .debug('Real client does not emit mock events', tag: 'ws');
   }
 
   void dispose() => _controller.close();

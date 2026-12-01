@@ -25,8 +25,7 @@ class AppLogger {
 
   void _log(String level, String tag, String message) {
     final safe = _redact(message);
-    final line =
-        '${DateTime.now().toIso8601String()} $level [$tag] $safe';
+    final line = '${DateTime.now().toIso8601String()} $level [$tag] $safe';
     _recent.addLast(line);
     if (_recent.length > 100) {
       _recent.removeFirst();
@@ -41,7 +40,10 @@ class AppLogger {
       'Bearer $_redacted',
     );
     output = output.replaceAll(
-      RegExp(r'(?i)(token|password|email)\s*[:=]\s*[^,\s]+'),
+      RegExp(
+        r'(token|password|email)\s*[:=]\s*[^,\s]+',
+        caseSensitive: false,
+      ),
       r'$1=' + _redacted,
     );
     return output;

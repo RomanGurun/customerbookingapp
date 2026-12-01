@@ -5,7 +5,10 @@ import '../data/models/booking_status.dart';
 abstract final class BookingRules {
   static const allowedTransitions = <BookingStatus, List<BookingStatus>>{
     BookingStatus.pending: [BookingStatus.confirmed, BookingStatus.cancelled],
-    BookingStatus.confirmed: [BookingStatus.inProgress, BookingStatus.cancelled],
+    BookingStatus.confirmed: [
+      BookingStatus.inProgress,
+      BookingStatus.cancelled
+    ],
     BookingStatus.inProgress: [BookingStatus.completed],
     BookingStatus.completed: [],
     BookingStatus.cancelled: [],

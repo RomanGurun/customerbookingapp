@@ -1,5 +1,4 @@
-String _dateKey(DateTime value) =>
-    '${value.year.toString().padLeft(4, '0')}-'
+String _dateKey(DateTime value) => '${value.year.toString().padLeft(4, '0')}-'
     '${value.month.toString().padLeft(2, '0')}-'
     '${value.day.toString().padLeft(2, '0')}';
 
@@ -10,11 +9,13 @@ DateTime _at(int dayOffset, int hour) {
 
 List<Map<String, dynamic>> buildMockServices() {
   return [
-    _service('s1', 'Deep cleaning', 'Cleaning', 180, 120, 51.5072, -0.1276, 4.8),
+    _service(
+        's1', 'Deep cleaning', 'Cleaning', 180, 120, 51.5072, -0.1276, 4.8),
     _service('s2', 'AC repair', 'Repair', 240, 90, 51.5120, -0.1210, 4.6),
     _service('s3', 'Hair styling', 'Beauty', 95, 60, 51.4990, -0.1300, 4.9),
     _service('s4', 'Laptop setup', 'Tech', 150, 75, 51.5200, -0.1100, 4.5),
-    _service('s5', 'Grocery delivery', 'Delivery', 40, 45, 51.4930, -0.1400, 4.4),
+    _service(
+        's5', 'Grocery delivery', 'Delivery', 40, 45, 51.4930, -0.1400, 4.4),
     _service('s6', 'Math tutoring', 'Tutoring', 120, 60, 51.5300, -0.1000, 4.7),
   ];
 }
@@ -91,7 +92,11 @@ Map<String, dynamic> _booking(
   final start = _at(dayOffset, hour);
   final created = start.subtract(const Duration(days: 2));
   final timeline = <Map<String, dynamic>>[
-    {'status': 'PENDING', 'changed_at': created.toIso8601String(), 'note': 'Created'},
+    {
+      'status': 'PENDING',
+      'changed_at': created.toIso8601String(),
+      'note': 'Created'
+    },
   ];
 
   if (status != 'PENDING') {
@@ -101,7 +106,8 @@ Map<String, dynamic> _booking(
     });
   }
   if (status == 'IN_PROGRESS' || status == 'COMPLETED') {
-    timeline.add({'status': 'IN_PROGRESS', 'changed_at': start.toIso8601String()});
+    timeline
+        .add({'status': 'IN_PROGRESS', 'changed_at': start.toIso8601String()});
   }
   if (status == 'COMPLETED') {
     timeline.add({

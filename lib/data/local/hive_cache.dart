@@ -22,9 +22,8 @@ class HiveCache {
   Future<void> cacheServices(List<ServiceModel> items) =>
       _write(_servicesBox, items.map((item) => item.toJson()).toList());
 
-  List<ServiceModel> readServices() => _read(_servicesBox)
-      .map(ServiceModel.fromJson)
-      .toList(growable: false);
+  List<ServiceModel> readServices() =>
+      _read(_servicesBox).map(ServiceModel.fromJson).toList(growable: false);
 
   Future<void> cacheBookings(List<Booking> items) =>
       _write(_bookingsBox, items.map((item) => item.toJson()).toList());

@@ -32,39 +32,39 @@ sealed class Failure extends Equatable {
 }
 
 class ValidationFailure extends Failure {
-  const ValidationFailure(super.message) : super('VALIDATION_ERROR');
+  const ValidationFailure(String message) : super('VALIDATION_ERROR', message);
 }
 
 class UnauthorizedFailure extends Failure {
-  const UnauthorizedFailure(super.message) : super('UNAUTHORIZED');
+  const UnauthorizedFailure(String message) : super('UNAUTHORIZED', message);
 }
 
 class ForbiddenFailure extends Failure {
-  const ForbiddenFailure(super.message) : super('FORBIDDEN');
+  const ForbiddenFailure(String message) : super('FORBIDDEN', message);
 }
 
 class NotFoundFailure extends Failure {
-  const NotFoundFailure(super.message) : super('NOT_FOUND');
+  const NotFoundFailure(String message) : super('NOT_FOUND', message);
 }
 
 class ConflictFailure extends Failure {
-  const ConflictFailure(super.message) : super('CONFLICT');
+  const ConflictFailure(String message) : super('CONFLICT', message);
 }
 
 class NetworkFailure extends Failure {
-  const NetworkFailure(super.message) : super('NETWORK_ERROR');
+  const NetworkFailure(String message) : super('NETWORK_ERROR', message);
 }
 
 class CacheFailure extends Failure {
-  const CacheFailure(super.message) : super('CACHE_ERROR');
+  const CacheFailure(String message) : super('CACHE_ERROR', message);
+}
+
+class ServerFailure extends Failure {
+  const ServerFailure(String message) : super('SERVER_ERROR', message);
 }
 
 class PermissionFailure extends Failure {
   const PermissionFailure(super.code, super.message);
-}
-
-class ServerFailure extends Failure {
-  const ServerFailure(super.message) : super('SERVER_ERROR');
 }
 
 class PlatformFailure extends Failure {

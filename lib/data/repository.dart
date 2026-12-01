@@ -51,5 +51,6 @@ abstract class Repository {
   Stream<BookingStatusEvent> get statusEvents;
 
   /// Dev-only helper so reviewers can trigger a live status change.
-  void emitMockStatus({required String bookingId, required BookingStatus status});
+  void emitMockStatus(
+      {required String bookingId, required BookingStatus status});
 }

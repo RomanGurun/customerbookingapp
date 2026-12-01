@@ -14,7 +14,8 @@ class BookingStatusEvent extends Equatable {
   factory BookingStatusEvent.fromJson(Map<String, dynamic> json) {
     return BookingStatusEvent(
       bookingId: stringOf(json, 'booking_id'),
-      status: BookingStatusX.fromWire(stringOf(json, 'status', fallback: 'PENDING')),
+      status: BookingStatusX.fromWire(
+          stringOf(json, 'status', fallback: 'PENDING')),
       updatedAt: dateOf(json['updated_at'] ?? DateTime.now().toIso8601String()),
       type: stringOf(json, 'type', fallback: 'status_changed'),
     );
@@ -26,11 +27,11 @@ class BookingStatusEvent extends Equatable {
   final String type;
 
   Map<String, dynamic> toJson() => {
-    'booking_id': bookingId,
-    'status': status.wireValue,
-    'updated_at': updatedAt.toIso8601String(),
-    'type': type,
-  };
+        'booking_id': bookingId,
+        'status': status.wireValue,
+        'updated_at': updatedAt.toIso8601String(),
+        'type': type,
+      };
 
   @override
   List<Object?> get props => [bookingId, status, updatedAt, type];

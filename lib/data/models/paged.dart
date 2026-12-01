@@ -13,7 +13,9 @@ class Paged<T> extends Equatable {
   ) {
     final rawItems = json['items'] as List<dynamic>? ?? const [];
     return Paged<T>(
-      items: rawItems.map((item) => parser(Map<String, dynamic>.from(item as Map))).toList(),
+      items: rawItems
+          .map((item) => parser(Map<String, dynamic>.from(item as Map)))
+          .toList(),
       page: (json['page'] as num?)?.toInt() ?? 1,
       total: (json['total'] as num?)?.toInt() ?? rawItems.length,
     );
@@ -26,10 +28,10 @@ class Paged<T> extends Equatable {
   bool get hasMore => page * 20 < total;
 
   Paged<T> copyWithItems(List<T> newItems) => Paged<T>(
-    items: newItems,
-    page: page,
-    total: total,
-  );
+        items: newItems,
+        page: page,
+        total: total,
+      );
 
   @override
   List<Object?> get props => [items, page, total];

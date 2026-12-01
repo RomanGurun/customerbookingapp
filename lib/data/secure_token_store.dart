@@ -10,9 +10,9 @@ import '../core/logger/app_logger.dart';
 /// is ever written to SharedPreferences or plain local storage.
 class SecureTokenStore {
   SecureTokenStore({MethodChannel? channel, bool? enablePlatform})
-    : _channel = channel ?? const MethodChannel('com.serveeasy/keychain'),
-      _enablePlatform = enablePlatform ??
-          (kIsWeb ? false : defaultTargetPlatform == TargetPlatform.iOS);
+      : _channel = channel ?? const MethodChannel('com.serveeasy/keychain'),
+        _enablePlatform = enablePlatform ??
+            (kIsWeb ? false : defaultTargetPlatform == TargetPlatform.iOS);
 
   final MethodChannel _channel;
   final bool _enablePlatform;
@@ -22,10 +22,13 @@ class SecureTokenStore {
     _memoryToken = token;
     if (!_enablePlatform) return;
     try {
-      await _channel.invokeMethod<void>('saveToken', <String, dynamic>{'token': token});
+      await _channel
+          .invokeMethod<void>('saveToken', <String, dynamic>{'token': token});
     } on PlatformException catch (error) {
-      AppLogger.instance.error('Keychain save failed', tag: 'keychain', error: error.code);
-      throw Failure.fromCode(error.code, error.message ?? 'Keychain save failed');
+      AppLogger.instance
+          .error('Keychain save failed', tag: 'keychain', error: error.code);
+      throw Failure.fromCode(
+          error.code, error.message ?? 'Keychain save failed');
     }
   }
 
@@ -36,8 +39,10 @@ class SecureTokenStore {
       _memoryToken = value;
       return value;
     } on PlatformException catch (error) {
-      AppLogger.instance.error('Keychain read failed', tag: 'keychain', error: error.code);
-      throw Failure.fromCode(error.code, error.message ?? 'Keychain read failed');
+      AppLogger.instance
+          .error('Keychain read failed', tag: 'keychain', error: error.code);
+      throw Failure.fromCode(
+          error.code, error.message ?? 'Keychain read failed');
     }
   }
 
@@ -47,8 +52,10 @@ class SecureTokenStore {
     try {
       await _channel.invokeMethod<void>('deleteToken');
     } on PlatformException catch (error) {
-      AppLogger.instance.error('Keychain delete failed', tag: 'keychain', error: error.code);
-      throw Failure.fromCode(error.code, error.message ?? 'Keychain delete failed');
+      AppLogger.instance
+          .error('Keychain delete failed', tag: 'keychain', error: error.code);
+      throw Failure.fromCode(
+          error.code, error.message ?? 'Keychain delete failed');
     }
   }
 }

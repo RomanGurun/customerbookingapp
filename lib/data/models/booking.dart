@@ -24,10 +24,10 @@ class BookingStatusChange extends Equatable {
   final String note;
 
   Map<String, dynamic> toJson() => {
-    'status': status.wireValue,
-    'changed_at': changedAt.toIso8601String(),
-    'note': note,
-  };
+        'status': status.wireValue,
+        'changed_at': changedAt.toIso8601String(),
+        'note': note,
+      };
 
   @override
   List<Object?> get props => [status, changedAt, note];
@@ -61,7 +61,8 @@ class Booking extends Equatable {
       customerName: stringOf(json, 'customer_name', fallback: 'Customer'),
       date: dateOf(json['date']),
       slot: Slot.fromJson(mapOf(json['slot'])),
-      status: BookingStatusX.fromWire(stringOf(json, 'status', fallback: 'PENDING')),
+      status: BookingStatusX.fromWire(
+          stringOf(json, 'status', fallback: 'PENDING')),
       notes: stringOf(json, 'notes'),
       address: stringOf(json, 'address'),
       createdAt: dateOf(json['created_at']),
@@ -105,19 +106,19 @@ class Booking extends Equatable {
   }
 
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'service_id': serviceId,
-    'service_name': serviceName,
-    'customer_name': customerName,
-    'date': date.toIso8601String(),
-    'slot': slot.toJson(),
-    'status': status.wireValue,
-    'notes': notes,
-    'address': address,
-    'created_at': createdAt.toIso8601String(),
-    'updated_at': updatedAt.toIso8601String(),
-    'timeline': timeline.map((item) => item.toJson()).toList(),
-  };
+        'id': id,
+        'service_id': serviceId,
+        'service_name': serviceName,
+        'customer_name': customerName,
+        'date': date.toIso8601String(),
+        'slot': slot.toJson(),
+        'status': status.wireValue,
+        'notes': notes,
+        'address': address,
+        'created_at': createdAt.toIso8601String(),
+        'updated_at': updatedAt.toIso8601String(),
+        'timeline': timeline.map((item) => item.toJson()).toList(),
+      };
 
   @override
   List<Object?> get props => [id, status, updatedAt];

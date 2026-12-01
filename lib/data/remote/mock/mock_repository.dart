@@ -9,6 +9,7 @@ import '../../models/booking_status.dart';
 import '../../models/paged.dart';
 import '../../models/service_model.dart';
 import '../../models/slot.dart';
+import '../../models/user.dart';
 import '../../realtime/booking_event.dart';
 import '../../realtime/realtime_client.dart';
 import '../../repository.dart';
@@ -89,8 +90,11 @@ class MockRepository implements Repository {
     required String email,
     required String password,
   }) async {
-    if (name.trim().isEmpty || !_emailPattern.hasMatch(email) || password.length < 8) {
-      return _fail(const ValidationFailure('Please check the registration form'));
+    if (name.trim().isEmpty ||
+        !_emailPattern.hasMatch(email) ||
+        password.length < 8) {
+      return _fail(
+          const ValidationFailure('Please check the registration form'));
     }
     if (email.toLowerCase().contains('exists')) {
       return _fail(const ValidationFailure('An account already exists'));
@@ -131,32 +135,39 @@ class MockRepository implements Repository {
     if (q != null && q.trim().isNotEmpty) {
       final needle = q.toLowerCase();
       items = items
-          .where((item) => (item['name'] as String).toLowerCase().contains(needle))
+          .where(
+              (item) => (item['name'] as String).toLowerCase().contains(needle))
           .toList();
     }
     if (category != null && category != 'All') {
       items = items.where((item) => item['category'] == category).toList();
     }
     if (minPrice != null) {
-      items = items.where((item) => (item['price'] as num) >= minPrice).toList();
+      items =
+          items.where((item) => (item['price'] as num) >= minPrice).toList();
     }
     if (maxPrice != null) {
-      items = items.where((item) => (item['price'] as num) <= maxPrice).toList();
+      items =
+          items.where((item) => (item['price'] as num) <= maxPrice).toList();
     }
 
     if (sortByDistance && lat != null && lng != null) {
       items.sort((a, b) {
-        final aLocation = Map<String, dynamic>.from(a['provider_location'] as Map);
-        final bLocation = Map<String, dynamic>.from(b['provider_location'] as Map);
-        final aDistance = _distance(lat, lng, aLocation['lat'] as num, aLocation['lng'] as num);
-        final bDistance = _distance(lat, lng, bLocation['lat'] as num, bLocation['lng'] as num);
+        final aLocation =
+            Map<String, dynamic>.from(a['provider_location'] as Map);
+        final bLocation =
+            Map<String, dynamic>.from(b['provider_location'] as Map);
+        final aDistance = _distance(
+            lat, lng, aLocation['lat'] as num, aLocation['lng'] as num);
+        final bDistance = _distance(
+            lat, lng, bLocation['lat'] as num, bLocation['lng'] as num);
         return aDistance.compareTo(bDistance);
       });
     }
 
     final total = items.length;
-    final start = ((page - 1) * size).clamp(0, total) as int;
-    final end = (start + size).clamp(0, total) as int;
+    final start = ((page - 1) * size).clamp(0, total).toInt();
+    final end = (start + size).clamp(0, total).toInt();
     final paged = Paged<ServiceModel>(
       items: items
           .sublist(start, end)
@@ -188,8 +199,7 @@ class MockRepository implements Repository {
 
   @override
   Future<List<Slot>> getSlots(String serviceId, DateTime date) async {
-    final key =
-        '${date.year.toString().padLeft(4, '0')}-'
+    final key = '${date.year.toString().padLeft(4, '0')}-'
         '${date.month.toString().padLeft(2, '0')}-'
         '${date.day.toString().padLeft(2, '0')}';
     final slots = _slots
@@ -252,8 +262,8 @@ class MockRepository implements Repository {
       items = items.where((item) => item['status'] == status).toList();
     }
     final total = items.length;
-    final start = ((page - 1) * 20).clamp(0, total) as int;
-    final end = (start + 20).clamp(0, total) as int;
+    final start = ((page - 1) * 20).clamp(0, total).toInt();
+    final end = (start + 20).clamp(0, total).toInt();
     return _delay(Paged<Booking>(
       items: items.sublist(start, end).map(Booking.fromJson).toList(),
       page: page,
@@ -281,7 +291,8 @@ class MockRepository implements Repository {
     );
     final current = BookingStatusX.fromWire(item['status'] as String);
     if (!BookingRules.canCancel(current)) {
-      return _fail(const ConflictFailure('This booking can no longer be cancelled'));
+      return _fail(
+          const ConflictFailure('This booking can no longer be cancelled'));
     }
     item['status'] = 'CANCELLED';
     item['updated_at'] = DateTime.now().toIso8601String();

@@ -23,10 +23,10 @@ class AuthSession extends Equatable {
   final int expiresIn;
 
   Map<String, dynamic> toJson() => {
-    'user': user.toJson(),
-    'access_token': token,
-    'expires_in': expiresIn,
-  };
+        'user': user.toJson(),
+        'access_token': token,
+        'expires_in': expiresIn,
+      };
 
   @override
   List<Object?> get props => [user, token, expiresIn];

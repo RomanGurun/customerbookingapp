@@ -27,7 +27,8 @@ class ServiceModel extends Equatable {
       price: doubleOf(json, 'price'),
       durationMinutes: intOf(json, 'duration_minutes', fallback: 60),
       active: boolOf(json, 'active', fallback: true),
-      providerName: stringOf(json, 'provider_name', fallback: 'ServeEasy partner'),
+      providerName:
+          stringOf(json, 'provider_name', fallback: 'ServeEasy partner'),
       providerLat: doubleOf(location, 'lat'),
       providerLng: doubleOf(location, 'lng'),
       rating: doubleOf(json, 'rating'),
@@ -47,17 +48,17 @@ class ServiceModel extends Equatable {
   final double rating;
 
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'name': name,
-    'description': description,
-    'category': category,
-    'price': price,
-    'duration_minutes': durationMinutes,
-    'active': active,
-    'provider_name': providerName,
-    'provider_location': {'lat': providerLat, 'lng': providerLng},
-    'rating': rating,
-  };
+        'id': id,
+        'name': name,
+        'description': description,
+        'category': category,
+        'price': price,
+        'duration_minutes': durationMinutes,
+        'active': active,
+        'provider_name': providerName,
+        'provider_location': {'lat': providerLat, 'lng': providerLng},
+        'rating': rating,
+      };
 
   @override
   List<Object?> get props => [id, name, category, price, active];

@@ -152,14 +152,16 @@ class ApiRepository implements Repository {
       'page': page,
     };
     try {
-      final json = await api.get(ApiEndpoints.myBookings, queryParameters: query);
+      final json =
+          await api.get(ApiEndpoints.myBookings, queryParameters: query);
       final result = Paged<Booking>.fromJson(mapOf(json), Booking.fromJson);
       await cache?.cacheBookings(result.items);
       return result;
     } on NetworkFailure {
       var cached = cache?.readBookings() ?? const <Booking>[];
       if (status != null && status != 'ALL') {
-        cached = cached.where((item) => item.status.wireValue == status).toList();
+        cached =
+            cached.where((item) => item.status.wireValue == status).toList();
       }
       if (cached.isEmpty) rethrow;
       return Paged<Booking>(items: cached, page: page, total: cached.length);
