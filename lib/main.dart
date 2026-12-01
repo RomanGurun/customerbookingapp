@@ -1,19 +1,35 @@
 import 'package:flutter/material.dart';
 
-void main() => runApp(const ServeEasyApp());
+import 'app.dart';
+import 'core/auth/unauthorized_bus.dart';
+import 'core/config/env_config.dart';
+import 'core/connectivity/connectivity_service.dart';
+import 'data/local/hive_cache.dart';
+import 'data/remote/repository_factory.dart';
+import 'data/secure_token_store.dart';
 
-/// Placeholder shell. Phase 2 replaces this with the full navigation tree.
-class ServeEasyApp extends StatelessWidget {
-  const ServeEasyApp({super.key});
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
 
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'ServeEasy',
-      home: Scaffold(
-        appBar: AppBar(title: const Text('ServeEasy')),
-        body: const Center(child: Text('Booking app skeleton')),
-      ),
-    );
-  }
+  final env = EnvConfig.fromEnvironment();
+  final cache = await HiveCache.init();
+  final tokenStore = SecureTokenStore();
+  final unauthorizedBus = UnauthorizedBus();
+  final connectivity = ConnectivityService();
+  final repository = await RepositoryFactory(
+    env: env,
+    tokenStore: tokenStore,
+    cache: cache,
+    onUnauthorized: unauthorizedBus.fire,
+  ).build();
+
+  runApp(
+    ServeEasyApp(
+      repository: repository,
+      cache: cache,
+      tokenStore: tokenStore,
+      connectivity: connectivity,
+      unauthorizedBus: unauthorizedBus,
+    ),
+  );
 }

@@ -1,0 +1,115 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import 'core/auth/unauthorized_bus.dart';
+import 'core/connectivity/connectivity_service.dart';
+import 'data/local/hive_cache.dart';
+import 'data/repository.dart';
+import 'data/secure_token_store.dart';
+import 'state/connectivity/connectivity_cubit.dart';
+import 'state/session/session_cubit.dart';
+import 'ui/auth/login_page.dart';
+import 'ui/auth/register_page.dart';
+import 'ui/bookings/booking_create_page.dart';
+import 'ui/bookings/booking_detail_page.dart';
+import 'ui/common/app_theme.dart';
+import 'ui/home/home_page.dart';
+import 'ui/profile/profile_page.dart';
+import 'ui/services/nearby_page.dart';
+import 'ui/services/service_detail_page.dart';
+import 'ui/splash/splash_page.dart';
+
+class ServeEasyApp extends StatelessWidget {
+  const ServeEasyApp({
+    super.key,
+    required this.repository,
+    required this.cache,
+    required this.tokenStore,
+    required this.connectivity,
+    required this.unauthorizedBus,
+  });
+
+  final Repository repository;
+  final HiveCache? cache;
+  final SecureTokenStore tokenStore;
+  final ConnectivityService connectivity;
+  final UnauthorizedBus unauthorizedBus;
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider<Repository>.value(value: repository),
+        RepositoryProvider<SecureTokenStore>.value(value: tokenStore),
+        RepositoryProvider<ConnectivityService>.value(value: connectivity),
+      ],
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider<ConnectivityCubit>(
+            create: (_) => ConnectivityCubit(connectivity)..start(),
+          ),
+          BlocProvider<SessionCubit>(
+            create: (_) => SessionCubit(
+              repository: repository,
+              tokenStore: tokenStore,
+              cache: cache,
+              unauthorizedBus: unauthorizedBus,
+            )..checkSession(),
+          ),
+        ],
+        child: MaterialApp(
+          title: 'ServeEasy',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
+          themeMode: ThemeMode.system,
+          initialRoute: '/',
+          onGenerateRoute: _onGenerateRoute,
+        ),
+      ),
+    );
+  }
+}
+
+Route<dynamic> _onGenerateRoute(RouteSettings settings) {
+  final uri = Uri.parse(settings.name ?? '/');
+  final segments = uri.pathSegments;
+
+  Widget page;
+  if (segments.isEmpty) {
+    page = const SplashPage();
+  } else {
+    switch (segments.first) {
+      case 'login':
+        page = const LoginPage();
+      case 'register':
+        page = const RegisterPage();
+      case 'home':
+        page = const HomePage();
+      case 'nearby':
+        page = const NearbyPage();
+      case 'profile':
+        page = const ProfilePage();
+      case 'services' when segments.length == 2:
+        page = ServiceDetailPage(serviceId: segments[1]);
+      case 'bookings':
+        if (segments.length == 2 && segments[1] == 'create') {
+          page = BookingCreatePage(
+            args: (settings.arguments as Map?)?.cast<String, dynamic>() ??
+                <String, dynamic>{},
+          );
+        } else if (segments.length == 2) {
+          page = BookingDetailPage(bookingId: segments[1]);
+        } else {
+          page = const HomePage();
+        }
+      default:
+        page = const SplashPage();
+    }
+  }
+
+  return MaterialPageRoute<dynamic>(
+    settings: settings,
+    builder: (_) => page,
+  );
+}
