@@ -18,10 +18,18 @@ final class RunnerTests: XCTestCase {
   }
 
   func testKeychainRoundTrip() {
-    XCTAssertNil(call("saveToken", ["token": "token-123"]))
+    let saveResult = call("saveToken", ["token": "token-123"])
+    if let error = saveResult as? FlutterError {
+      XCTFail("saveToken returned \(error.code): \(error.message ?? "")")
+    }
+    XCTAssertNil(saveResult)
     XCTAssertEqual(call("readToken") as? String, "token-123")
 
-    XCTAssertNil(call("deleteToken"))
+    let deleteResult = call("deleteToken")
+    if let error = deleteResult as? FlutterError {
+      XCTFail("deleteToken returned \(error.code): \(error.message ?? "")")
+    }
+    XCTAssertNil(deleteResult)
     XCTAssertNil(call("readToken") as? String)
   }
 
