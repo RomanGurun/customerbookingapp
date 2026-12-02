@@ -18,13 +18,13 @@ import UIKit
 
     // Only install the notification delegate here. Authorization is requested
     // later, after the first booking, so the prompt has context.
-    NativeBridge.shared.configureNotifications()
-
     if let url = launchOptions?[.url] as? URL {
       NativeBridge.shared.handle(url: url)
     }
 
-    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+    let launched = super.application(application, didFinishLaunchingWithOptions: launchOptions)
+    NativeBridge.shared.configureNotifications()
+    return launched
   }
 
   override func application(
@@ -32,7 +32,11 @@ import UIKit
     open url: URL,
     options: [UIApplication.OpenURLOptionsKey: Any] = [:]
   ) -> Bool {
-    NativeBridge.shared.handle(url: url)
+    if url.scheme?.lowercased() == "serveeasy" {
+      NativeBridge.shared.handle(url: url)
+      _ = super.application(app, open: url, options: options)
+      return true
+    }
     return super.application(app, open: url, options: options)
   }
 

@@ -67,7 +67,8 @@ class MainActivity : FlutterActivity() {
   private var oneShotCancellation: CancellationSignal? = null
 
   private val pendingPermissionCallbacks = mutableListOf<(Boolean) -> Unit>()
-  private var pendingNotificationCallback: ((Boolean) -> Unit)? = null
+  private val pendingNotificationCallbacks = mutableListOf<(Boolean) -> Unit>()
+  private var notificationSequence = 1000
   private var memoryTokenFallback: String? = null
   private var isInForeground = false
 
@@ -466,25 +467,35 @@ class MainActivity : FlutterActivity() {
       NotificationManager.IMPORTANCE_HIGH,
     ).apply {
       description = "Real-time booking confirmation and status updates"
+      enableVibration(true)
+      enableLights(true)
     }
     manager.createNotificationChannel(channel)
   }
 
   private fun hasNotificationPermission(context: Context = applicationContext): Boolean {
+    if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+      return false
+    }
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
         PackageManager.PERMISSION_GRANTED
     } else {
-      NotificationManagerCompat.from(context).areNotificationsEnabled()
+      true
     }
   }
 
   private fun notificationStatusString(): String {
     if (hasNotificationPermission()) return "authorized"
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-      !prefs().getBoolean(KEY_NOTIF_REQUESTED, false)
-    ) {
-      return "notDetermined"
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      val askedBefore = prefs().getBoolean(KEY_NOTIF_REQUESTED, false)
+      val canAskAgain = ActivityCompat.shouldShowRequestPermissionRationale(
+        this,
+        Manifest.permission.POST_NOTIFICATIONS,
+      )
+      if (!askedBefore || canAskAgain) {
+        return "notDetermined"
+      }
     }
     return "denied"
   }
@@ -499,12 +510,15 @@ class MainActivity : FlutterActivity() {
       return
     }
     prefs().edit().putBoolean(KEY_NOTIF_REQUESTED, true).apply()
-    pendingNotificationCallback = { granted -> result.success(granted) }
-    ActivityCompat.requestPermissions(
-      this,
-      arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-      REQ_NOTIFICATIONS,
-    )
+    val shouldRequest = pendingNotificationCallbacks.isEmpty()
+    pendingNotificationCallbacks.add { granted -> result.success(granted) }
+    if (shouldRequest) {
+      ActivityCompat.requestPermissions(
+        this,
+        arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+        REQ_NOTIFICATIONS,
+      )
+    }
   }
 
   @SuppressLint("MissingPermission")
@@ -525,6 +539,16 @@ class MainActivity : FlutterActivity() {
     val delaySeconds = ((args?.get("delay_seconds") as? Number)?.toLong() ?: 0L).coerceAtLeast(0L)
 
     val appCtx = applicationContext
+    if (delaySeconds == 0L && !hasNotificationPermission(appCtx)) {
+      result.error(
+        "PERMISSION_DENIED",
+        "Notifications are disabled. Enable them in Settings.",
+        null,
+      )
+      return
+    }
+
+    val notifId = ++notificationSequence
     val postBlock = Runnable {
       if (!hasNotificationPermission(appCtx)) return@Runnable
       ensureNotificationChannel(appCtx)
@@ -538,11 +562,6 @@ class MainActivity : FlutterActivity() {
       } else {
         PendingIntent.FLAG_UPDATE_CURRENT
       }
-      val notifId = if (bookingId.isNotEmpty()) {
-        "$bookingId:$type".hashCode()
-      } else {
-        (System.currentTimeMillis() and 0x7fffffff).toInt()
-      }
       val pendingIntent = PendingIntent.getActivity(appCtx, notifId, tapIntent, pendingFlags)
 
       val notification = NotificationCompat.Builder(appCtx, NOTIF_CHANNEL_ID)
@@ -550,8 +569,12 @@ class MainActivity : FlutterActivity() {
         .setContentTitle(title)
         .setContentText(body)
         .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+        .setCategory(NotificationCompat.CATEGORY_STATUS)
+        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         .setPriority(NotificationCompat.PRIORITY_HIGH)
         .setDefaults(NotificationCompat.DEFAULT_ALL)
+        .setOnlyAlertOnce(false)
+        .setShowWhen(true)
         .setAutoCancel(true)
         .setContentIntent(pendingIntent)
         .build()
@@ -646,8 +669,9 @@ class MainActivity : FlutterActivity() {
       }
       REQ_NOTIFICATIONS -> {
         val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
-        pendingNotificationCallback?.invoke(granted)
-        pendingNotificationCallback = null
+        val callbacks = pendingNotificationCallbacks.toList()
+        pendingNotificationCallbacks.clear()
+        callbacks.forEach { it(granted) }
       }
     }
   }

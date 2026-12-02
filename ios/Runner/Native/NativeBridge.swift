@@ -186,7 +186,12 @@ final class NativeBridge: NSObject, FlutterStreamHandler, UNUserNotificationCent
         authorized = status == .authorized || status == .provisional
       }
       guard authorized else {
-        DispatchQueue.main.async { result(nil) }
+        DispatchQueue.main.async {
+          result(NativeModuleError(
+            code: "PERMISSION_DENIED",
+            message: "Notifications are disabled. Enable them in Settings."
+          ).flutterError)
+        }
         return
       }
       UNUserNotificationCenter.current().add(request) { error in
@@ -263,10 +268,20 @@ final class NativeBridge: NSObject, FlutterStreamHandler, UNUserNotificationCent
     }
   }
 
-  private func sendNotification(_ userInfo: [AnyHashable: Any], opened: Bool) {
+  private func sendNotification(
+    _ content: UNNotificationContent,
+    opened: Bool
+  ) {
+    var payload = Self.flatten(content.userInfo)
+    if payload["title"] == nil && !content.title.isEmpty {
+      payload["title"] = content.title
+    }
+    if payload["body"] == nil && !content.body.isEmpty {
+      payload["body"] = content.body
+    }
     send(
       opened ? "notification_opened" : "notification_received",
-      payload: Self.flatten(userInfo)
+      payload: payload
     )
   }
 
@@ -331,9 +346,9 @@ final class NativeBridge: NSObject, FlutterStreamHandler, UNUserNotificationCent
     willPresent notification: UNNotification,
     withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
   ) {
-    sendNotification(notification.request.content.userInfo, opened: false)
+    sendNotification(notification.request.content, opened: false)
     if #available(iOS 14.0, *) {
-      completionHandler([.banner, .sound, .badge])
+      completionHandler([.banner, .list, .sound, .badge])
     } else {
       completionHandler([.alert, .sound, .badge])
     }
@@ -344,14 +359,15 @@ final class NativeBridge: NSObject, FlutterStreamHandler, UNUserNotificationCent
     didReceive response: UNNotificationResponse,
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
-    let userInfo = response.notification.request.content.userInfo
+    let content = response.notification.request.content
+    let userInfo = content.userInfo
 
     // An explicit deep_link wins; otherwise the booking_id in the payload is
     // enough for Dart to route to the booking detail.
     if let link = userInfo["deep_link"] as? String, let url = URL(string: link) {
       handle(url: url)
     } else {
-      sendNotification(userInfo, opened: true)
+      sendNotification(content, opened: true)
     }
     completionHandler()
   }

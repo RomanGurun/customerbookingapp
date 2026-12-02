@@ -298,6 +298,33 @@ class BookingDetailView extends StatelessWidget {
     }
   }
 
+  Future<bool> _ensureAuthorizedOrPrompt(
+    BuildContext context,
+    NotificationService notifications,
+  ) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final permission = await notifications.ensurePermission();
+    if (permission == NotificationPermission.authorized) {
+      return true;
+    }
+
+    messenger
+      ?..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Notifications are off — enable them in Settings to get '
+            'booking alerts.',
+          ),
+          action: SnackBarAction(
+            label: 'Settings',
+            onPressed: notifications.openSettings,
+          ),
+        ),
+      );
+    return false;
+  }
+
   Future<void> _notifyStatusChange({
     required BuildContext context,
     required Booking booking,
@@ -305,8 +332,8 @@ class BookingDetailView extends StatelessWidget {
   }) async {
     final notifications = _maybeNotifications(context);
     if (notifications == null) return;
-    final permission = await notifications.ensurePermission();
-    if (permission != NotificationPermission.authorized) return;
+    final authorized = await _ensureAuthorizedOrPrompt(context, notifications);
+    if (!authorized) return;
 
     final title = switch (status) {
       BookingStatus.confirmed => 'Booking confirmed',
@@ -331,24 +358,8 @@ class BookingDetailView extends StatelessWidget {
     final notifications = _maybeNotifications(context);
     if (notifications == null) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
-    final permission = await notifications.ensurePermission();
-    if (permission == NotificationPermission.denied) {
-      messenger
-        ?..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: const Text(
-              'Notifications are off — enable them in Settings to test background alerts.',
-            ),
-            action: SnackBarAction(
-              label: 'Settings',
-              onPressed: notifications.openSettings,
-            ),
-          ),
-        );
-      return;
-    }
-    if (permission != NotificationPermission.authorized) return;
+    final authorized = await _ensureAuthorizedOrPrompt(context, notifications);
+    if (!authorized) return;
 
     await notifications.showBookingNotification(
       bookingId: booking.id,
@@ -357,6 +368,7 @@ class BookingDetailView extends StatelessWidget {
       type: 'status_changed',
       delay: const Duration(seconds: 5),
     );
+    if (!context.mounted) return;
     messenger
       ?..clearSnackBars()
       ..showSnackBar(

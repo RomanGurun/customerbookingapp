@@ -119,4 +119,59 @@ void main() {
     expect(shownPayloads.last['booking_id'], 'b1');
     expect(shownPayloads.last['delay_seconds'], 5);
   });
+
+  testWidgets('denied notifications show Settings prompt on live update',
+      (tester) async {
+    const channel = MethodChannel('test.booking_detail.notifications.denied');
+    var openedSettings = false;
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'getStatus') return 'denied';
+      if (call.method == 'openSettings') openedSettings = true;
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    final realtime = MockRealtimeClient();
+    addTearDown(realtime.dispose);
+    final repository = MockRepository(
+      tokenStore: SecureTokenStore(enablePlatform: false),
+      realtime: realtime,
+      latency: Duration.zero,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<Repository>.value(value: repository),
+            RepositoryProvider<NotificationService>.value(
+              value:
+                  NotificationService(channel: channel, enablePlatform: true),
+            ),
+          ],
+          child: BlocProvider<ConnectivityCubit>(
+            create: (_) => ConnectivityCubit(ConnectivityService()),
+            child: const Scaffold(
+              body: BookingDetailView(bookingId: 'b1'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Simulate confirmed update'));
+    await tester.tap(find.text('Simulate confirmed update'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Settings'), findsOneWidget);
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(openedSettings, isTrue);
+  });
 }
