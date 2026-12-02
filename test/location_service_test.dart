@@ -6,6 +6,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const channel = MethodChannel('com.serveeasy/location');
+  const updates = EventChannel('com.serveeasy/location_updates');
 
   setUp(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -20,6 +21,8 @@ void main() {
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockStreamHandler(updates, null);
   });
 
   test('parses native coordinates', () async {
@@ -45,5 +48,27 @@ void main() {
     final coords = await service.current();
 
     expect(coords, LocationService.fallback);
+  });
+
+  test('streams updates from the native event channel', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockStreamHandler(
+      updates,
+      MockStreamHandler.inline(
+        onListen: (arguments, sink) {
+          sink.success(<num>[51.51, -0.12]);
+        },
+      ),
+    );
+    final service = LocationService(
+      channel: channel,
+      updatesChannel: updates,
+      enablePlatform: true,
+    );
+
+    final coords = await service.watch().first;
+
+    expect(coords.lat, 51.51);
+    expect(coords.lng, -0.12);
   });
 }

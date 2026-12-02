@@ -33,4 +33,42 @@ void main() {
     expect(event, isA<DeepLinkOpenedEvent>());
     expect((event as DeepLinkOpenedEvent).bookingId, '101');
   });
+
+  test('parses foreground notifications separately from taps', () {
+    final event = NativeEventBridge.parse(<String, dynamic>{
+      'native_event': 'notification_received',
+      'type': 'status_changed',
+      'booking_id': 'b3',
+      'aps': <String, dynamic>{
+        'alert': <String, dynamic>{
+          'title': 'Status changed',
+          'body': 'Your booking is now in progress.',
+        },
+      },
+    });
+
+    expect(event, isA<PushReceivedEvent>());
+    final push = event as PushReceivedEvent;
+    expect(push.bookingId, 'b3');
+    expect(push.title, 'Status changed');
+  });
+
+  test('parses the APNs device token event', () {
+    final event = NativeEventBridge.parse(<String, dynamic>{
+      'native_event': 'push_token',
+      'token': 'abc123',
+    });
+
+    expect(event, isA<PushTokenEvent>());
+    expect((event as PushTokenEvent).token, 'abc123');
+  });
+
+  test('ignores an empty device token', () {
+    final event = NativeEventBridge.parse(<String, dynamic>{
+      'native_event': 'push_token',
+      'token': '',
+    });
+
+    expect(event, isA<UnknownNativeEvent>());
+  });
 }
