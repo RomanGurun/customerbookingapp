@@ -1,0 +1,14 @@
+{
+  "aps": {
+    "alert": {
+      "title": "Booking status changed",
+      "body": "Your booking #101 is now in progress."
+    },
+    "badge": 1,
+    "sound": "default",
+    "mutable-content": 1
+  },
+  "booking_id": "101",
+  "type": "status_changed",
+  "deep_link": "serveeasy://bookings/101"
+}

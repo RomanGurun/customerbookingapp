@@ -22,6 +22,9 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
+          # Pin the SDK so the analyze/test gate stays reproducible. Flutter
+          # 3.47+ deprecates flutter/material.dart in favour of material_ui.
+          flutter-version: 3.41.9
           channel: stable
           cache: true
 
@@ -43,6 +46,20 @@ jobs:
       - name: CocoaPods
         working-directory: ios
         run: pod install --repo-update
+
+      - name: Native unit tests (XCTest)
+        if: matrix.device == 'iPhone'
+        shell: bash
+        run: |
+          set -euo pipefail
+          UDID=$(xcrun simctl list devices available -j \
+            | jq -r '[.devices[] | .[] | select(.name | contains("iPhone")) | select(.isAvailable == true) | .udid][0]')
+          xcodebuild test \
+            -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -destination "id=$UDID" \
+            -only-testing:RunnerTests \
+            CODE_SIGNING_ALLOWED=NO
 
       - name: Build iOS simulator app
         run: flutter build ios --simulator --no-codesign --dart-define=API_BASE_URL=mock
@@ -83,6 +100,13 @@ jobs:
           xcrun simctl openurl "$UDID" "serveeasy://bookings/101" || true
           sleep 2
           xcrun simctl io "$UDID" screenshot "docs/screenshots/${PATTERN}-deeplink.png"
+
+          # Status-change payload is exercised by the same handler.
+          xcrun simctl push "$UDID" com.example.serveEasy apns/status_changed.apns || true
+          sleep 2
+          xcrun simctl openurl "$UDID" "serveeasy://bookings/101" || true
+          sleep 2
+          xcrun simctl io "$UDID" screenshot "docs/screenshots/${PATTERN}-status.png"
 
           # Short demo recording. Stop gracefully with SIGINT.
           xcrun simctl io "$UDID" recordVideo --codec=h264 "docs/${PATTERN}-demo.mp4" &
