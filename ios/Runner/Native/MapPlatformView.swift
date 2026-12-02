@@ -102,6 +102,10 @@ final class MapPlatformView: NSObject, FlutterPlatformView, MKMapViewDelegate {
     container
   }
 
+  deinit {
+    channel.setMethodCallHandler(nil)
+  }
+
   // MARK: - Pins
 
   private func apply(arguments: Any?) {

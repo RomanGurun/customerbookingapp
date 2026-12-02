@@ -42,6 +42,55 @@ final class RunnerTests: XCTestCase {
     XCTAssertEqual(error.flutterError.message, "Location access is disabled")
   }
 
+  func testLocationStatusAndStopUpdates() {
+    let location = LocationModule()
+    let statusExpectation = expectation(description: "authorizationStatus")
+    var statusValue: String?
+
+    location.handle(
+      FlutterMethodCall(methodName: "authorizationStatus", arguments: nil)
+    ) { result in
+      statusValue = result as? String
+      statusExpectation.fulfill()
+    }
+    wait(for: [statusExpectation], timeout: 2)
+    XCTAssertNotNil(statusValue)
+
+    let stopExpectation = expectation(description: "stopUpdates")
+    var stopResult: Any?
+    location.handle(
+      FlutterMethodCall(methodName: "stopUpdates", arguments: nil)
+    ) { result in
+      stopResult = result
+      stopExpectation.fulfill()
+    }
+    wait(for: [stopExpectation], timeout: 2)
+    XCTAssertNil(stopResult)
+  }
+
+  func testDeepLinkQueuesUntilListenerAttaches() {
+    let bridge = NativeBridge()
+    let received = expectation(description: "deepLink")
+    var captured: [String: Any]?
+
+    bridge.handle(url: URL(string: "serveeasy://bookings/b2")!)
+
+    let listenWait = expectation(description: "drainMainQueue")
+    DispatchQueue.main.async {
+      _ = bridge.onListen(withArguments: nil) { event in
+        captured = event as? [String: Any]
+        received.fulfill()
+      }
+      listenWait.fulfill()
+    }
+
+    wait(for: [listenWait, received], timeout: 2)
+    _ = bridge.onCancel(withArguments: nil)
+
+    XCTAssertEqual(captured?["native_event"] as? String, "deep_link_opened")
+    XCTAssertEqual(captured?["booking_id"] as? String, "b2")
+  }
+
   private func call(_ method: String, _ arguments: Any? = nil) -> Any? {
     let completed = expectation(description: method)
     var output: Any?
