@@ -17,10 +17,13 @@ class ResponsiveSplitView extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < 720) return list;
+        if (constraints.maxWidth < 600) return list;
+        // iPad portrait leaves roughly 690dp next to the navigation rail.
+        // Narrowing the master pane there keeps a useful detail width.
+        final masterWidth = constraints.maxWidth < 900 ? 300.0 : listWidth;
         return Row(
           children: [
-            SizedBox(width: listWidth, child: list),
+            SizedBox(width: masterWidth, child: list),
             const VerticalDivider(width: 1),
             Expanded(child: detail),
           ],

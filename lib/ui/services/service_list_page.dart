@@ -68,7 +68,10 @@ class _ServiceListPageState extends State<ServiceListPage> {
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
+                    child: Wrap(
+                      spacing: 16,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         DropdownButton<String>(
                           value: context.watch<ServicesCubit>().state.category,
@@ -92,7 +95,6 @@ class _ServiceListPageState extends State<ServiceListPage> {
                             }
                           },
                         ),
-                        const Spacer(),
                         FilterChip(
                           label: const Text('Nearest'),
                           selected: context
@@ -111,6 +113,11 @@ class _ServiceListPageState extends State<ServiceListPage> {
                           selectedId: _selectedId,
                           onSelect: (id) {
                             setState(() => _selectedId = id);
+                            // Phones show the list on its own, so push the
+                            // detail page instead of silently selecting it.
+                            if (MediaQuery.sizeOf(context).width < 600) {
+                              Navigator.of(context).pushNamed('/services/$id');
+                            }
                           })),
                 ],
               ),
