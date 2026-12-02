@@ -54,15 +54,35 @@ jobs:
           set -euo pipefail
           UDID=$(xcrun simctl list devices available -j \
             | jq -r '[.devices[] | .[] | select(.name | contains("iPhone")) | select(.isAvailable == true) | .udid][0]')
-          xcodebuild test \
+          LOG="$RUNNER_TEMP/xctest.log"
+          if ! xcodebuild test \
             -workspace ios/Runner.xcworkspace \
             -scheme Runner \
             -destination "id=$UDID" \
             -only-testing:RunnerTests \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$LOG"; then
+            echo "::error title=XCTest failed::xcodebuild test exited with an error (log: xctest.log)"
+            grep -Ei "(error:|fatal error|testing failed|test failed|build failed)" "$LOG" \
+              | head -40 \
+              | sed 's/%/%25/g' \
+              | while IFS= read -r line; do echo "::error::$line"; done || true
+            exit 1
+          fi
 
       - name: Build iOS simulator app
-        run: flutter build ios --simulator --no-codesign --dart-define=API_BASE_URL=mock
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOG="$RUNNER_TEMP/flutter-build-ios.log"
+          if ! flutter build ios --simulator --no-codesign \
+            --dart-define=API_BASE_URL=mock 2>&1 | tee "$LOG"; then
+            echo "::error title=iOS build failed::flutter build ios failed (log: flutter-build-ios.log)"
+            grep -Ei "(error:|fatal error|build failed|failed to build|could not build)" "$LOG" \
+              | head -40 \
+              | sed 's/%/%25/g' \
+              | while IFS= read -r line; do echo "::error::$line"; done || true
+            exit 1
+          fi
 
       - name: Boot ${{ matrix.device }} simulator and capture evidence
         shell: bash
@@ -123,4 +143,5 @@ jobs:
           path: |
             docs/screenshots/*.png
             docs/*-demo.mp4
+            ${{ runner.temp }}/*.log
           if-no-files-found: warn
