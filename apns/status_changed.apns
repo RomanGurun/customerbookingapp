@@ -2,13 +2,13 @@
   "aps": {
     "alert": {
       "title": "Booking status changed",
-      "body": "Your booking #101 is now in progress."
+      "body": "Your AC repair booking is now in progress."
     },
     "badge": 1,
     "sound": "default",
     "mutable-content": 1
   },
-  "booking_id": "101",
+  "booking_id": "b2",
   "type": "status_changed",
-  "deep_link": "serveeasy://bookings/101"
+  "deep_link": "serveeasy://bookings/b2"
 }

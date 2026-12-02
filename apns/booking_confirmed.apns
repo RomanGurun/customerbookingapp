@@ -2,12 +2,12 @@
   "aps": {
     "alert": {
       "title": "Booking confirmed",
-      "body": "Your booking #101 is confirmed for tomorrow at 10:00."
+      "body": "Your AC repair booking is confirmed."
     },
     "badge": 1,
     "sound": "default",
     "mutable-content": 1
   },
-  "booking_id": "101",
+  "booking_id": "b2",
   "type": "booking_confirmed"
 }

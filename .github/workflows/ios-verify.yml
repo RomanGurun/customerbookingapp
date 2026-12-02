@@ -97,14 +97,14 @@ jobs:
           xcrun simctl io "$UDID" screenshot "docs/screenshots/${PATTERN}-push.png"
 
           # Deep-link test (requires CFBundleURLTypes in Info.plist).
-          xcrun simctl openurl "$UDID" "serveeasy://bookings/101" || true
+          xcrun simctl openurl "$UDID" "serveeasy://bookings/b2" || true
           sleep 2
           xcrun simctl io "$UDID" screenshot "docs/screenshots/${PATTERN}-deeplink.png"
 
           # Status-change payload is exercised by the same handler.
           xcrun simctl push "$UDID" com.example.serveEasy apns/status_changed.apns || true
           sleep 2
-          xcrun simctl openurl "$UDID" "serveeasy://bookings/101" || true
+          xcrun simctl openurl "$UDID" "serveeasy://bookings/b2" || true
           sleep 2
           xcrun simctl io "$UDID" screenshot "docs/screenshots/${PATTERN}-status.png"
 
