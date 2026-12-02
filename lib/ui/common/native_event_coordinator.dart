@@ -7,6 +7,7 @@ import '../../core/logger/app_logger.dart';
 import '../../data/native/native_events.dart';
 import '../../data/repository.dart';
 import '../../state/session/session_cubit.dart';
+import '../../state/session/session_state.dart';
 
 /// Converts native push/deep-link events into Flutter navigation and snacks.
 class NativeEventCoordinator extends StatefulWidget {
@@ -27,6 +28,8 @@ class NativeEventCoordinator extends StatefulWidget {
 
 class _NativeEventCoordinatorState extends State<NativeEventCoordinator> {
   late final StreamSubscription<AppNativeEvent> _subscription;
+  String? _pendingRoute;
+  String? _pendingPushToken;
 
   @override
   void initState() {
@@ -42,7 +45,27 @@ class _NativeEventCoordinatorState extends State<NativeEventCoordinator> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) {
+    return BlocListener<SessionCubit, SessionState>(
+      listener: (context, state) {
+        if (state.status == SessionStatus.authenticated) {
+          final pendingToken = _pendingPushToken;
+          if (pendingToken != null) {
+            _pendingPushToken = null;
+            unawaited(_registerDevice(context, pendingToken));
+          }
+          final pendingRoute = _pendingRoute;
+          if (pendingRoute != null) {
+            _pendingRoute = null;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              widget.navigatorKey.currentState?.pushNamed(pendingRoute);
+            });
+          }
+        }
+      },
+      child: widget.child,
+    );
+  }
 
   void _handle(AppNativeEvent event) {
     final context = widget.navigatorKey.currentContext;
@@ -50,7 +73,11 @@ class _NativeEventCoordinatorState extends State<NativeEventCoordinator> {
 
     switch (event) {
       case PushTokenEvent(:final token):
-        unawaited(_registerDevice(context, token));
+        if (context.read<SessionCubit>().state.isAuthenticated) {
+          unawaited(_registerDevice(context, token));
+        } else {
+          _pendingPushToken = token;
+        }
 
       case PushOpenedEvent(:final bookingId, :final title, :final body):
         _openBooking(
@@ -99,11 +126,17 @@ class _NativeEventCoordinatorState extends State<NativeEventCoordinator> {
     }
 
     final session = context.read<SessionCubit>().state;
-    if (!session.isAuthenticated) {
-      Navigator.of(context).pushNamed('/login');
+    if (session.status == SessionStatus.unknown) {
+      // Cold-start launch before session check finishes: defer until resolved.
+      _pendingRoute = route;
       return;
     }
-    Navigator.of(context).pushNamed(route);
+    if (!session.isAuthenticated) {
+      _pendingRoute = route;
+      widget.navigatorKey.currentState?.pushNamed('/login');
+      return;
+    }
+    widget.navigatorKey.currentState?.pushNamed(route);
   }
 
   String? _routeFromUrl(String url) {

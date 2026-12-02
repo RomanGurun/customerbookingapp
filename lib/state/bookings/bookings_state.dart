@@ -8,6 +8,8 @@ class BookingsState extends Equatable {
   const BookingsState({
     this.status = BookingsStatus.initial,
     this.items = const [],
+    this.page = 1,
+    this.hasMore = false,
     this.filter = 'ALL',
     this.offline = false,
     this.message = '',
@@ -16,6 +18,8 @@ class BookingsState extends Equatable {
 
   final BookingsStatus status;
   final List<Booking> items;
+  final int page;
+  final bool hasMore;
   final String filter;
   final bool offline;
   final String message;
@@ -26,6 +30,8 @@ class BookingsState extends Equatable {
   BookingsState copyWith({
     BookingsStatus? status,
     List<Booking>? items,
+    int? page,
+    bool? hasMore,
     String? filter,
     bool? offline,
     String? message,
@@ -34,6 +40,8 @@ class BookingsState extends Equatable {
     return BookingsState(
       status: status ?? this.status,
       items: items ?? this.items,
+      page: page ?? this.page,
+      hasMore: hasMore ?? this.hasMore,
       filter: filter ?? this.filter,
       offline: offline ?? this.offline,
       message: message ?? this.message,
@@ -43,5 +51,5 @@ class BookingsState extends Equatable {
 
   @override
   List<Object?> get props =>
-      [status, items, filter, offline, message, lastSynced];
+      [status, items, page, hasMore, filter, offline, message, lastSynced];
 }

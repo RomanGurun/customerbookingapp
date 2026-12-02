@@ -99,6 +99,7 @@ class SessionCubit extends Cubit<SessionState> {
 
   Future<void> logout() async {
     await repository.logout();
+    await cache?.clearAll();
     emit(const SessionState(status: SessionStatus.unauthenticated));
   }
 

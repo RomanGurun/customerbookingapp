@@ -27,6 +27,7 @@ Future<void> main() async {
     tokenStore: tokenStore,
     cache: cache,
     onUnauthorized: unauthorizedBus.fire,
+    connectivityStream: connectivity.onConnectionChanged,
   ).build();
 
   runApp(

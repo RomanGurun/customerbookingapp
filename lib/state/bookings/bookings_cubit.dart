@@ -26,19 +26,21 @@ class BookingsCubit extends Cubit<BookingsState> {
   final Repository repository;
   StreamSubscription<BookingStatusEvent>? _eventSub;
 
-  Future<void> load({String? filter}) async {
+  Future<void> load({String? filter, int page = 1}) async {
     final selected = filter ?? state.filter;
     emit(state.copyWith(
-      status: BookingsStatus.loading,
+      status: page == 1 ? BookingsStatus.loading : state.status,
       filter: selected,
       offline: false,
       message: '',
     ));
     try {
-      final result = await repository.getBookings(status: selected);
+      final result = await repository.getBookings(status: selected, page: page);
       emit(state.copyWith(
         status: BookingsStatus.success,
-        items: result.items,
+        items: page == 1 ? result.items : [...state.items, ...result.items],
+        page: result.page,
+        hasMore: result.items.isNotEmpty && page * 20 < result.total,
         lastSynced: DateTime.now(),
       ));
     } on Failure catch (failure) {
@@ -50,9 +52,16 @@ class BookingsCubit extends Cubit<BookingsState> {
     }
   }
 
-  Future<void> refresh() => load();
+  Future<void> refresh() => load(page: 1);
 
-  Future<void> setFilter(String filter) => load(filter: filter);
+  Future<void> loadMore() {
+    if (!state.hasMore || state.status == BookingsStatus.loading) {
+      return Future<void>.value();
+    }
+    return load(page: state.page + 1);
+  }
+
+  Future<void> setFilter(String filter) => load(filter: filter, page: 1);
 
   Future<Booking?> createBooking({
     required String serviceId,

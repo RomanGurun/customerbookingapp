@@ -86,13 +86,20 @@ class ApiRepository implements Repository {
       if (lng != null) 'lng': lng,
       if (sortByDistance) 'sort': 'distance',
     };
+    final isUnfilteredSnapshot = page == 1 &&
+        (q == null || q.isEmpty) &&
+        (category == null || category == 'All') &&
+        minPrice == null &&
+        maxPrice == null;
     try {
       final json = await api.get(ApiEndpoints.services, queryParameters: query);
       final result = Paged<ServiceModel>.fromJson(
         mapOf(json),
         ServiceModel.fromJson,
       );
-      await cache?.cacheServices(result.items);
+      if (isUnfilteredSnapshot) {
+        await cache?.cacheServices(result.items);
+      }
       return result;
     } on NetworkFailure {
       final cached = cache?.readServices() ?? const <ServiceModel>[];
@@ -105,6 +112,21 @@ class ApiRepository implements Repository {
       }
       if (category != null && category != 'All') {
         items = items.where((item) => item.category == category).toList();
+      }
+      if (minPrice != null) {
+        items = items.where((item) => item.price >= minPrice).toList();
+      }
+      if (maxPrice != null) {
+        items = items.where((item) => item.price <= maxPrice).toList();
+      }
+      if (sortByDistance && lat != null && lng != null) {
+        items.sort((a, b) {
+          final aDist = (a.providerLat - lat) * (a.providerLat - lat) +
+              (a.providerLng - lng) * (a.providerLng - lng);
+          final bDist = (b.providerLat - lat) * (b.providerLat - lat) +
+              (b.providerLng - lng) * (b.providerLng - lng);
+          return aDist.compareTo(bDist);
+        });
       }
       return Paged<ServiceModel>(items: items, page: page, total: items.length);
     }
@@ -129,7 +151,12 @@ class ApiRepository implements Repository {
       ApiEndpoints.slots(serviceId),
       queryParameters: {'date': date.toIso8601String()},
     );
-    final raw = json is List ? json : const <dynamic>[];
+    final raw = switch (json) {
+      List<dynamic> list => list,
+      Map<dynamic, dynamic> map =>
+        (map['items'] ?? map['slots']) as List<dynamic>? ?? const <dynamic>[],
+      _ => const <dynamic>[],
+    };
     return raw.map((item) => Slot.fromJson(mapOf(item))).toList();
   }
 
@@ -155,7 +182,7 @@ class ApiRepository implements Repository {
   @override
   Future<Paged<Booking>> getBookings({String? status, int page = 1}) async {
     final query = <String, dynamic>{
-      'status': status ?? 'ALL',
+      if (status != null && status != 'ALL') 'status': status,
       'page': page,
     };
     try {
@@ -164,13 +191,20 @@ class ApiRepository implements Repository {
       final result = Paged<Booking>.fromJson(mapOf(json), Booking.fromJson);
       // Keep a complete snapshot for offline use; filtered responses would
       // otherwise replace the cache with a subset.
-      if (status == null || status == 'ALL') {
+      if (page == 1 && (status == null || status == 'ALL')) {
         await cache?.cacheBookings(result.items);
       }
       return result;
     } on NetworkFailure {
       var cached = cache?.readBookings() ?? const <Booking>[];
-      if (status != null && status != 'ALL') {
+      if (status == 'UPCOMING') {
+        cached = cached
+            .where((item) =>
+                item.status == BookingStatus.pending ||
+                item.status == BookingStatus.confirmed ||
+                item.status == BookingStatus.inProgress)
+            .toList();
+      } else if (status != null && status != 'ALL') {
         cached =
             cached.where((item) => item.status.wireValue == status).toList();
       }
@@ -195,7 +229,16 @@ class ApiRepository implements Repository {
   @override
   Future<Booking> cancelBooking(String id) async {
     final json = await api.post(ApiEndpoints.cancelBooking(id));
-    return Booking.fromJson(mapOf(json));
+    final updated = Booking.fromJson(mapOf(json));
+    final existing = cache?.readBookings();
+    if (existing != null && existing.isNotEmpty) {
+      await cache?.cacheBookings(
+        existing
+            .map((item) => item.id == updated.id ? updated : item)
+            .toList(growable: false),
+      );
+    }
+    return updated;
   }
 
   @override
