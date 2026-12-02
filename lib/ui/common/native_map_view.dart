@@ -33,10 +33,10 @@ class NativeMapView extends StatelessWidget {
         child: kIsWeb || defaultTargetPlatform != TargetPlatform.iOS
             ? _PlaceholderMap(title: title)
             : UiKitView(
-              viewType: 'com.serveeasy/map',
-              creationParams: params,
-              creationParamsCodec: const StandardMessageCodec(),
-            ),
+                viewType: 'com.serveeasy/map',
+                creationParams: params,
+                creationParamsCodec: const StandardMessageCodec(),
+              ),
       ),
     );
   }

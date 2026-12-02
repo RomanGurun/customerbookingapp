@@ -5,6 +5,8 @@ import 'core/auth/unauthorized_bus.dart';
 import 'core/config/env_config.dart';
 import 'core/connectivity/connectivity_service.dart';
 import 'data/local/hive_cache.dart';
+import 'data/native/location_service.dart';
+import 'data/native/native_events.dart';
 import 'data/remote/repository_factory.dart';
 import 'data/secure_token_store.dart';
 
@@ -16,6 +18,8 @@ Future<void> main() async {
   final tokenStore = SecureTokenStore();
   final unauthorizedBus = UnauthorizedBus();
   final connectivity = ConnectivityService();
+  final location = LocationService();
+  final nativeEvents = NativeEventBridge();
   final repository = await RepositoryFactory(
     env: env,
     tokenStore: tokenStore,
@@ -30,6 +34,8 @@ Future<void> main() async {
       tokenStore: tokenStore,
       connectivity: connectivity,
       unauthorizedBus: unauthorizedBus,
+      location: location,
+      nativeEvents: nativeEvents,
     ),
   );
 }

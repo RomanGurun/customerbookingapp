@@ -23,7 +23,7 @@ import 'ui/services/service_detail_page.dart';
 import 'ui/splash/splash_page.dart';
 
 class ServeEasyApp extends StatelessWidget {
-  const ServeEasyApp({
+  ServeEasyApp({
     super.key,
     required this.repository,
     required this.cache,
@@ -51,6 +51,8 @@ class ServeEasyApp extends StatelessWidget {
         RepositoryProvider<Repository>.value(value: repository),
         RepositoryProvider<SecureTokenStore>.value(value: tokenStore),
         RepositoryProvider<ConnectivityService>.value(value: connectivity),
+        RepositoryProvider<LocationService>.value(value: location),
+        RepositoryProvider<NativeEventBridge>.value(value: nativeEvents),
       ],
       child: MultiBlocProvider(
         providers: [
@@ -66,14 +68,19 @@ class ServeEasyApp extends StatelessWidget {
             )..checkSession(),
           ),
         ],
-        child: MaterialApp(
-          title: 'ServeEasy',
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
-          themeMode: ThemeMode.system,
-          initialRoute: '/',
-          onGenerateRoute: _onGenerateRoute,
+        child: NativeEventCoordinator(
+          bridge: nativeEvents,
+          navigatorKey: _navigatorKey,
+          child: MaterialApp(
+            navigatorKey: _navigatorKey,
+            title: 'ServeEasy',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: ThemeMode.system,
+            initialRoute: '/',
+            onGenerateRoute: _onGenerateRoute,
+          ),
         ),
       ),
     );

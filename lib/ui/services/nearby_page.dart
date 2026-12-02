@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../data/models/service_model.dart';
 import '../../data/native/location_service.dart';
@@ -23,8 +24,10 @@ class _NearbyPageState extends State<NearbyPage> {
   }
 
   Future<_NearbyData> _load() async {
-    final coords = await context.read<LocationService>().current();
-    final result = await context.read<Repository>().getServices(
+    final location = context.read<LocationService>();
+    final repository = context.read<Repository>();
+    final coords = await location.current();
+    final result = await repository.getServices(
       lat: coords?.lat,
       lng: coords?.lng,
       sortByDistance: coords != null,
