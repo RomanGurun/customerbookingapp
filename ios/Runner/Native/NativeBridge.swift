@@ -61,7 +61,7 @@ final class NativeBridge: NSObject, FlutterStreamHandler, UNUserNotificationCent
     locationEvents.setStreamHandler(location)
     locationEventChannel = locationEvents
 
-    registrar.registerViewFactory(
+    registrar.register(
       MapViewFactory(messenger: messenger),
       withId: "com.serveeasy/map"
     )
