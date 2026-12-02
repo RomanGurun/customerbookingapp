@@ -21,8 +21,10 @@ Future<void> main() async {
     try {
       cache = await HiveCache.init();
     } on Object catch (error) {
-      AppLogger.instance
-          .warning('Local cache init failed, continuing without cache: $error', tag: 'cache');
+      AppLogger.instance.warning(
+        'Local cache init failed, continuing without cache: $error',
+        tag: 'cache',
+      );
     }
 
     final tokenStore = SecureTokenStore();
@@ -36,6 +38,7 @@ Future<void> main() async {
       tokenStore: tokenStore,
       cache: cache,
       onUnauthorized: unauthorizedBus.fire,
+      connectivityStream: connectivity.onConnectionChanged,
     ).build();
 
     runApp(
