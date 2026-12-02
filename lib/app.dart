@@ -6,6 +6,7 @@ import 'core/connectivity/connectivity_service.dart';
 import 'data/local/hive_cache.dart';
 import 'data/native/location_service.dart';
 import 'data/native/native_events.dart';
+import 'data/native/notification_service.dart';
 import 'data/repository.dart';
 import 'data/secure_token_store.dart';
 import 'state/connectivity/connectivity_cubit.dart';
@@ -32,6 +33,7 @@ class ServeEasyApp extends StatelessWidget {
     required this.unauthorizedBus,
     required this.location,
     required this.nativeEvents,
+    required this.notifications,
   });
 
   final Repository repository;
@@ -41,6 +43,7 @@ class ServeEasyApp extends StatelessWidget {
   final UnauthorizedBus unauthorizedBus;
   final LocationService location;
   final NativeEventBridge nativeEvents;
+  final NotificationService notifications;
 
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
 
@@ -53,6 +56,7 @@ class ServeEasyApp extends StatelessWidget {
         RepositoryProvider<ConnectivityService>.value(value: connectivity),
         RepositoryProvider<LocationService>.value(value: location),
         RepositoryProvider<NativeEventBridge>.value(value: nativeEvents),
+        RepositoryProvider<NotificationService>.value(value: notifications),
       ],
       child: MultiBlocProvider(
         providers: [

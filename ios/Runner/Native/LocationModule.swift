@@ -2,9 +2,12 @@ import CoreLocation
 import Flutter
 import Foundation
 
-/// Thin Core Location wrapper. It returns `[lat, lng]` or a typed FlutterError;
-/// all sorting/business rules stay in Dart.
-final class LocationModule: NSObject, CLLocationManagerDelegate {
+/// Core Location wrapper with two entry points:
+/// - `currentLocation` for a single fix (MethodChannel)
+/// - a continuous stream for the nearby map (EventChannel)
+///
+/// Business rules stay in Dart. This module only owns permissions and updates.
+final class LocationModule: NSObject, CLLocationManagerDelegate, FlutterStreamHandler {
   private enum ErrorCode {
     static let denied = NativeModuleError(
       code: "PERMISSION_DENIED",
@@ -20,49 +23,77 @@ final class LocationModule: NSObject, CLLocationManagerDelegate {
   private var authorizationContinuation: CheckedContinuation<CLAuthorizationStatus, Never>?
   private var locationContinuation: CheckedContinuation<CLLocationCoordinate2D, Error>?
   private var timeoutWork: DispatchWorkItem?
+  private var eventSink: FlutterEventSink?
+  private var isStreaming = false
 
   override init() {
     super.init()
     manager.delegate = self
     manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+    manager.distanceFilter = 25
   }
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    guard call.method == "currentLocation" else {
-      result(FlutterMethodNotImplemented)
-      return
-    }
-    Task { @MainActor in
-      do {
-        let coordinate = try await currentCoordinate()
-        result([coordinate.latitude, coordinate.longitude])
-      } catch {
-        result(error.asFlutterError)
+    switch call.method {
+    case "currentLocation":
+      Task { @MainActor in
+        do {
+          let coordinate = try await currentCoordinate()
+          result([coordinate.latitude, coordinate.longitude])
+        } catch {
+          result(error.asFlutterError)
+        }
       }
+
+    case "startUpdates":
+      Task { @MainActor in
+        do {
+          try await ensureAuthorization()
+          isStreaming = true
+          manager.startUpdatingLocation()
+          result(nil)
+        } catch {
+          result(error.asFlutterError)
+        }
+      }
+
+    case "stopUpdates":
+      stopUpdates()
+      result(nil)
+
+    case "authorizationStatus":
+      result(statusString)
+
+    default:
+      result(FlutterMethodNotImplemented)
     }
   }
 
+  // MARK: - One-shot fix
+
   private func currentCoordinate() async throws -> CLLocationCoordinate2D {
     try await ensureAuthorization()
-    manager.startUpdatingLocation()
 
     return try await withCheckedThrowingContinuation { continuation in
       locationContinuation = continuation
+      manager.requestLocation()
+
       let work = DispatchWorkItem { [weak self] in
-        self?.finish(with: ErrorCode.unavailable)
+        self?.finishCurrent(with: .failure(ErrorCode.unavailable))
       }
       timeoutWork = work
-      DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: work)
+      DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: work)
     }
   }
 
   private func ensureAuthorization() async throws {
-    switch manager.authorizationStatus {
+    switch authorizationStatus {
     case .authorizedWhenInUse, .authorizedAlways:
       return
 
     case .notDetermined:
-      let status = await withCheckedContinuation { continuation in
+      let status = await withCheckedContinuation {
+        (continuation: CheckedContinuation<CLAuthorizationStatus, Never>) in
         authorizationContinuation = continuation
         manager.requestWhenInUseAuthorization()
       }
@@ -81,18 +112,9 @@ final class LocationModule: NSObject, CLLocationManagerDelegate {
     }
   }
 
-  private func finish(with coordinate: CLLocationCoordinate2D) {
-    finish(with: .success(coordinate))
-  }
-
-  private func finish(with error: Error) {
-    finish(with: .failure(error))
-  }
-
-  private func finish(with result: Result<CLLocationCoordinate2D, Error>) {
+  private func finishCurrent(with result: Result<CLLocationCoordinate2D, Error>) {
     timeoutWork?.cancel()
     timeoutWork = nil
-    manager.stopUpdatingLocation()
 
     let continuation = locationContinuation
     locationContinuation = nil
@@ -104,19 +126,72 @@ final class LocationModule: NSObject, CLLocationManagerDelegate {
     }
   }
 
+  // MARK: - Streaming
+
+  func onListen(
+    withArguments arguments: Any?,
+    eventSink events: @escaping FlutterEventSink
+  ) -> FlutterError? {
+    eventSink = events
+
+    Task { @MainActor in
+      do {
+        try await ensureAuthorization()
+        isStreaming = true
+        manager.startUpdatingLocation()
+      } catch {
+        events(error.asFlutterError)
+      }
+    }
+    return nil
+  }
+
+  func onCancel(withArguments arguments: Any?) -> FlutterError? {
+    eventSink = nil
+    stopUpdates()
+    return nil
+  }
+
+  private func stopUpdates() {
+    isStreaming = false
+    manager.stopUpdatingLocation()
+  }
+
+  // MARK: - CLLocationManagerDelegate
+
+  @available(iOS 14.0, *)
   func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-    let continuation = authorizationContinuation
-    authorizationContinuation = nil
-    continuation?.resume(returning: manager.authorizationStatus)
+    handleAuthorizationChange()
   }
 
   func locationManager(
     _ manager: CLLocationManager,
     didChangeAuthorization status: CLAuthorizationStatus
   ) {
-    let continuation = authorizationContinuation
-    authorizationContinuation = nil
-    continuation?.resume(returning: status)
+    handleAuthorizationChange()
+  }
+
+  private func handleAuthorizationChange() {
+    let status = authorizationStatus
+
+    if let continuation = authorizationContinuation {
+      authorizationContinuation = nil
+      continuation.resume(returning: status)
+      return
+    }
+
+    guard isStreaming else { return }
+
+    switch status {
+    case .authorizedWhenInUse, .authorizedAlways:
+      manager.startUpdatingLocation()
+    case .denied, .restricted:
+      stopUpdates()
+      eventSink?(ErrorCode.denied.flutterError)
+      eventSink = nil
+    default:
+      break
+    }
   }
 
   func locationManager(
@@ -124,13 +199,55 @@ final class LocationModule: NSObject, CLLocationManagerDelegate {
     didUpdateLocations locations: [CLLocation]
   ) {
     guard let location = locations.last else { return }
-    finish(with: location.coordinate)
+
+    if locationContinuation != nil {
+      finishCurrent(with: .success(location.coordinate))
+      if !isStreaming {
+        manager.stopUpdatingLocation()
+      }
+    }
+
+    guard isStreaming else { return }
+    eventSink?([
+      "lat": location.coordinate.latitude,
+      "lng": location.coordinate.longitude,
+      "accuracy": location.horizontalAccuracy,
+      "timestamp": location.timestamp.timeIntervalSince1970,
+    ])
   }
 
   func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-    finish(with: NativeModuleError(
+    if locationContinuation != nil {
+      finishCurrent(with: .failure(NativeModuleError(
+        code: "LOCATION_UNAVAILABLE",
+        message: error.localizedDescription
+      )))
+    }
+
+    guard isStreaming else { return }
+    eventSink?(NativeModuleError(
       code: "LOCATION_UNAVAILABLE",
       message: error.localizedDescription
-    ))
+    ).flutterError)
+  }
+
+  // MARK: - Helpers
+
+  private var authorizationStatus: CLAuthorizationStatus {
+    if #available(iOS 14.0, *) {
+      return manager.authorizationStatus
+    }
+    return CLLocationManager.authorizationStatus()
+  }
+
+  private var statusString: String {
+    switch authorizationStatus {
+    case .notDetermined: return "notDetermined"
+    case .restricted: return "restricted"
+    case .denied: return "denied"
+    case .authorizedAlways: return "authorizedAlways"
+    case .authorizedWhenInUse: return "authorizedWhenInUse"
+    @unknown default: return "unknown"
+    }
   }
 }

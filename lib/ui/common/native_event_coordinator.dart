@@ -1,8 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/logger/app_logger.dart';
 import '../../data/native/native_events.dart';
+import '../../data/repository.dart';
+import '../../state/session/session_cubit.dart';
 
 /// Converts native push/deep-link events into Flutter navigation and snacks.
 class NativeEventCoordinator extends StatefulWidget {
@@ -44,25 +48,83 @@ class _NativeEventCoordinatorState extends State<NativeEventCoordinator> {
     final context = widget.navigatorKey.currentContext;
     if (context == null) return;
 
-    if (event is DeepLinkOpenedEvent) {
-      final uri = Uri.tryParse(event.url);
-      final segments = uri?.pathSegments ?? <String>[];
-      if (segments.isEmpty) return;
-      final route = segments.length > 1
-          ? '/${segments.first}/${segments.sublist(1).join('/')}'
-          : '/${segments.first}';
-      Navigator.of(context).pushNamed(route);
+    switch (event) {
+      case PushTokenEvent(:final token):
+        unawaited(_registerDevice(context, token));
+
+      case PushOpenedEvent(:final bookingId, :final title, :final body):
+        _openBooking(
+          context,
+          bookingId,
+          fallbackMessage: body.isEmpty ? title : '$title: $body',
+        );
+
+      case PushReceivedEvent(:final title, :final body):
+        _showMessage(context, body.isEmpty ? title : '$title: $body');
+
+      case DeepLinkOpenedEvent(:final url, :final bookingId):
+        _openBooking(context, bookingId, fallbackUrl: url);
+
+      case PushRegistrationFailedEvent(:final message):
+        AppLogger.instance.warning(message, tag: 'push');
+
+      case UnknownNativeEvent(:final type):
+        AppLogger.instance.debug('Unhandled native event $type', tag: 'native');
+    }
+  }
+
+  Future<void> _registerDevice(BuildContext context, String token) async {
+    final repository = context.read<Repository>();
+    try {
+      await repository.registerDevice(token);
+      AppLogger.instance.info('Push token registered', tag: 'push');
+    } on Object catch (error) {
+      AppLogger.instance
+          .warning('Push token registration failed: $error', tag: 'push');
+    }
+  }
+
+  void _openBooking(
+    BuildContext context,
+    String? bookingId, {
+    String fallbackUrl = '',
+    String fallbackMessage = '',
+  }) {
+    final route =
+        bookingId != null ? '/bookings/$bookingId' : _routeFromUrl(fallbackUrl);
+
+    if (route == null) {
+      if (fallbackMessage.isNotEmpty) _showMessage(context, fallbackMessage);
       return;
     }
 
-    if (event is PushOpenedEvent) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
-          content: Text(
-            event.body.isEmpty ? event.title : '${event.title}: ${event.body}',
-          ),
-        ),
-      );
+    final session = context.read<SessionCubit>().state;
+    if (!session.isAuthenticated) {
+      Navigator.of(context).pushNamed('/login');
+      return;
     }
+    Navigator.of(context).pushNamed(route);
+  }
+
+  String? _routeFromUrl(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return null;
+
+    if (uri.host == 'bookings' && uri.pathSegments.isNotEmpty) {
+      return '/bookings/${uri.pathSegments.first}';
+    }
+    if (uri.pathSegments.length >= 2) {
+      return '/${uri.pathSegments.first}/${uri.pathSegments[1]}';
+    }
+    if (uri.pathSegments.length == 1) {
+      return '/${uri.pathSegments.first}';
+    }
+    return null;
+  }
+
+  void _showMessage(BuildContext context, String message) {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(message)),
+    );
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -16,15 +18,36 @@ class NearbyPage extends StatefulWidget {
 
 class _NearbyPageState extends State<NearbyPage> {
   Future<_NearbyData>? _data;
+  LocationService? _location;
+  StreamSubscription<Coordinates>? _locationSub;
+  Coordinates? _liveCoords;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _data ??= _load();
+    if (_data != null) return;
+
+    _location = context.read<LocationService>();
+    _locationSub = _location!.watch().listen(_onLocation);
+    _data = _load(_location!);
   }
 
-  Future<_NearbyData> _load() async {
-    final location = context.read<LocationService>();
+  @override
+  void dispose() {
+    _locationSub?.cancel();
+    final location = _location;
+    if (location != null) {
+      unawaited(location.stop());
+    }
+    super.dispose();
+  }
+
+  void _onLocation(Coordinates coords) {
+    if (!mounted || _liveCoords != null) return;
+    setState(() => _liveCoords = coords);
+  }
+
+  Future<_NearbyData> _load(LocationService location) async {
     final repository = context.read<Repository>();
     final coords = await location.current();
     final result = await repository.getServices(
@@ -36,7 +59,11 @@ class _NearbyPageState extends State<NearbyPage> {
     return _NearbyData(coords: coords, services: services);
   }
 
-  void _retry() => setState(() => _data = _load());
+  void _retry() => setState(() => _data = _load(_location!));
+
+  void _openService(String id) {
+    Navigator.of(context).pushNamed('/services/$id');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -59,19 +86,34 @@ class _NearbyPageState extends State<NearbyPage> {
             return const EmptyView(title: 'No providers nearby');
           }
 
-          final focus = data.coords ??
+          final focus = _liveCoords ??
+              data.coords ??
               (
                 lat: data.services.first.providerLat,
                 lng: data.services.first.providerLng,
               );
+          final pins = data.services
+              .map(
+                (service) => NativeMapPin(
+                  id: service.id,
+                  name: service.providerName,
+                  subtitle: service.name,
+                  lat: service.providerLat,
+                  lng: service.providerLng,
+                ),
+              )
+              .toList();
+
           return Column(
             children: [
               NativeMapView(
                 lat: focus.lat,
                 lng: focus.lng,
-                title: data.coords == null
-                    ? data.services.first.providerName
-                    : 'Your location',
+                pins: pins,
+                height: MediaQuery.sizeOf(context).width >= 700 ? 320 : 220,
+                title:
+                    _liveCoords == null ? 'Nearby providers' : 'Your location',
+                onPinTap: _openService,
               ),
               Expanded(
                 child: ListView.builder(
@@ -82,9 +124,8 @@ class _NearbyPageState extends State<NearbyPage> {
                       leading: const Icon(Icons.place_outlined),
                       title: Text(service.providerName),
                       subtitle: Text(service.name),
-                      onTap: () => Navigator.of(context).pushNamed(
-                        '/services/${service.id}',
-                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _openService(service.id),
                     );
                   },
                 ),

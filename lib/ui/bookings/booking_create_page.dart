@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
+import '../../data/native/notification_service.dart';
 import '../../data/repository.dart';
 import '../../state/bookings/bookings_cubit.dart';
 
@@ -31,6 +32,7 @@ class _BookingCreatePageState extends State<BookingCreatePage> {
       _error = null;
     });
     final cubit = context.read<BookingsCubit>();
+    final notifications = context.read<NotificationService>();
     final booking = await cubit.createBooking(
       serviceId: widget.args['serviceId'] as String,
       slotId: widget.args['slotId'] as String,
@@ -47,7 +49,29 @@ class _BookingCreatePageState extends State<BookingCreatePage> {
       });
       return;
     }
+
+    // First successful booking is a sensible moment to ask for notifications.
+    await _askForNotifications(notifications);
+    if (!mounted) return;
     Navigator.of(context).pushNamedAndRemoveUntil('/home', (_) => false);
+  }
+
+  Future<void> _askForNotifications(NotificationService notifications) async {
+    final permission = await notifications.requestPermission();
+    if (!mounted || permission != NotificationPermission.denied) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text(
+          'Booking confirmed. Notifications are off — enable them in Settings '
+          'to get live status updates.',
+        ),
+        action: SnackBarAction(
+          label: 'Settings',
+          onPressed: notifications.openSettings,
+        ),
+      ),
+    );
   }
 
   @override

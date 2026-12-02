@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/logger/app_logger.dart';
 
-/// Events pushed from Swift (APNs taps and deep links).
+/// Events pushed from Swift (APNs, device token and deep links).
 sealed class AppNativeEvent {
   const AppNativeEvent();
 }
@@ -24,11 +24,37 @@ class PushOpenedEvent extends AppNativeEvent {
   final String body;
 }
 
+class PushReceivedEvent extends AppNativeEvent {
+  const PushReceivedEvent({
+    required this.type,
+    required this.bookingId,
+    required this.title,
+    required this.body,
+  });
+
+  final String type;
+  final String? bookingId;
+  final String title;
+  final String body;
+}
+
 class DeepLinkOpenedEvent extends AppNativeEvent {
   const DeepLinkOpenedEvent({required this.url, required this.bookingId});
 
   final String url;
   final String? bookingId;
+}
+
+class PushTokenEvent extends AppNativeEvent {
+  const PushTokenEvent(this.token);
+
+  final String token;
+}
+
+class PushRegistrationFailedEvent extends AppNativeEvent {
+  const PushRegistrationFailedEvent(this.message);
+
+  final String message;
 }
 
 class UnknownNativeEvent extends AppNativeEvent {
@@ -71,6 +97,10 @@ class NativeEventBridge {
         ? Map<String, dynamic>.from(aps['alert'] as Map)
         : <String, dynamic>{};
 
+    final title =
+        _string(alert['title']) ?? _string(map['title']) ?? 'Booking update';
+    final body = _string(alert['body']) ?? _string(map['body']) ?? '';
+
     switch (type) {
       case 'notification_opened':
         return PushOpenedEvent(
@@ -79,13 +109,30 @@ class NativeEventBridge {
                   ? 'booking_confirmed'
                   : 'notification'),
           bookingId: _string(map['booking_id']),
-          title: _string(alert['title']) ?? 'Booking update',
-          body: _string(alert['body']) ?? map['body']?.toString() ?? '',
+          title: title,
+          body: body,
+        );
+      case 'notification_received':
+        return PushReceivedEvent(
+          type: (map['type'] as String?) ?? 'notification',
+          bookingId: _string(map['booking_id']),
+          title: title,
+          body: body,
         );
       case 'deep_link_opened':
         return DeepLinkOpenedEvent(
           url: _string(map['url']) ?? '',
           bookingId: _string(map['booking_id']),
+        );
+      case 'push_token':
+        final token = _string(map['token']);
+        if (token == null || token.isEmpty) {
+          return const UnknownNativeEvent('push_token');
+        }
+        return PushTokenEvent(token);
+      case 'push_registration_failed':
+        return PushRegistrationFailedEvent(
+          _string(map['message']) ?? 'Could not register for notifications',
         );
       default:
         return UnknownNativeEvent(type);

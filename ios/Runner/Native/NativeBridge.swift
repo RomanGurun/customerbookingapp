@@ -11,8 +11,9 @@ final class NativeBridge: NSObject, FlutterStreamHandler, UNUserNotificationCent
   private let location = LocationModule()
   private var channels: [FlutterMethodChannel] = []
   private var eventChannel: FlutterEventChannel?
+  private var locationEventChannel: FlutterEventChannel?
   private var eventSink: FlutterEventSink?
-  private var pendingEvent: [String: Any]?
+  private var pendingEvents: [[String: Any]] = []
 
   private override init() {
     super.init()
@@ -20,22 +21,14 @@ final class NativeBridge: NSObject, FlutterStreamHandler, UNUserNotificationCent
 
   func register(
     messenger: NSObject<FlutterBinaryMessenger>,
-    registrar: NSObject<FlutterApplicationRegistrar>
+    registrar: NSObject<FlutterPluginRegistrar>
   ) {
     let keychainChannel = FlutterMethodChannel(
       name: "com.serveeasy/keychain",
       binaryMessenger: messenger
     )
     keychainChannel.setMethodCallHandler { [weak self] call, result in
-      guard let self = self else {
-        result(FlutterError(
-          code: "PLATFORM_ERROR",
-          message: "Native bridge is unavailable",
-          details: nil
-        ))
-        return
-      }
-      self.keychain.handle(call, result: result)
+      self?.keychain.handle(call, result: result)
     }
 
     let locationChannel = FlutterMethodChannel(
@@ -43,15 +36,15 @@ final class NativeBridge: NSObject, FlutterStreamHandler, UNUserNotificationCent
       binaryMessenger: messenger
     )
     locationChannel.setMethodCallHandler { [weak self] call, result in
-      guard let self = self else {
-        result(FlutterError(
-          code: "PLATFORM_ERROR",
-          message: "Native bridge is unavailable",
-          details: nil
-        ))
-        return
-      }
-      self.location.handle(call, result: result)
+      self?.location.handle(call, result: result)
+    }
+
+    let notificationsChannel = FlutterMethodChannel(
+      name: "com.serveeasy/notifications",
+      binaryMessenger: messenger
+    )
+    notificationsChannel.setMethodCallHandler { [weak self] call, result in
+      self?.handleNotificationCall(call, result: result)
     }
 
     let events = FlutterEventChannel(
@@ -60,51 +53,131 @@ final class NativeBridge: NSObject, FlutterStreamHandler, UNUserNotificationCent
     )
     events.setStreamHandler(self)
     eventChannel = events
-    channels = [keychainChannel, locationChannel]
+
+    let locationEvents = FlutterEventChannel(
+      name: "com.serveeasy/location_updates",
+      binaryMessenger: messenger
+    )
+    locationEvents.setStreamHandler(location)
+    locationEventChannel = locationEvents
 
     registrar.registerViewFactory(
       MapViewFactory(messenger: messenger),
       withId: "com.serveeasy/map"
     )
+
+    channels = [keychainChannel, locationChannel, notificationsChannel]
   }
 
+  /// Installs the notification delegate. Authorization is *not* requested here:
+  /// asking at launch is noisy and has no context, so Dart asks after the first
+  /// successful booking instead.
   func configureNotifications() {
     UNUserNotificationCenter.current().delegate = self
-    UNUserNotificationCenter.current().requestAuthorization(
-      options: [.alert, .badge, .sound]
-    ) { _, _ in
-      DispatchQueue.main.async {
-        UIApplication.shared.registerForRemoteNotifications()
-      }
-    }
-    UIApplication.shared.registerForRemoteNotifications()
   }
+
+  private func handleNotificationCall(
+    _ call: FlutterMethodCall,
+    result: @escaping FlutterResult
+  ) {
+    switch call.method {
+    case "requestPermission":
+      UNUserNotificationCenter.current().requestAuthorization(
+        options: [.alert, .badge, .sound]
+      ) { granted, _ in
+        DispatchQueue.main.async {
+          if granted {
+            UIApplication.shared.registerForRemoteNotifications()
+          }
+          result(granted)
+        }
+      }
+
+    case "getStatus":
+      UNUserNotificationCenter.current().getNotificationSettings { settings in
+        DispatchQueue.main.async {
+          result(Self.statusString(settings.authorizationStatus))
+        }
+      }
+
+    case "openSettings":
+      DispatchQueue.main.async {
+        if let url = URL(string: UIApplication.openSettingsURLString),
+           UIApplication.shared.canOpenURL(url) {
+          UIApplication.shared.open(url)
+        }
+        result(nil)
+      }
+
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  // MARK: - Push
+
+  func handleDeviceToken(_ deviceToken: Data) {
+    let token = deviceToken.map { String(format: "%02x", $0) }.joined()
+    send("push_token", payload: ["token": token])
+  }
+
+  func handleRegistrationFailure(_ error: Error) {
+    send("push_registration_failed", payload: [
+      "message": error.localizedDescription,
+    ])
+  }
+
+  // MARK: - Deep links
 
   func handle(url: URL) {
     var payload: [String: Any] = [
       "url": url.absoluteString,
       "kind": "booking",
     ]
+
     let components = url.pathComponents.filter { $0 != "/" }
-    if let bookingId = components.first, !bookingId.isEmpty {
+    let bookingId: String?
+    if url.host == "bookings" {
+      bookingId = components.first
+    } else if components.count >= 2 && components[0] == "bookings" {
+      bookingId = components[1]
+    } else {
+      bookingId = nil
+    }
+
+    if let bookingId, !bookingId.isEmpty {
       payload["booking_id"] = bookingId
     }
     send("deep_link_opened", payload: payload)
   }
 
-  func handle(remoteNotification userInfo: [AnyHashable: Any]) {
-    send("notification_opened", payload: Self.flatten(userInfo))
-  }
+  // MARK: - Events
 
   private func send(_ type: String, payload: [String: Any]) {
     var event = payload
     event["native_event"] = type
+    DispatchQueue.main.async { [weak self] in
+      self?.enqueue(event)
+    }
+  }
+
+  private func enqueue(_ event: [String: Any]) {
     if let sink = eventSink {
       sink(event)
     } else {
-      // Cached so a notification tapped before Dart subscribes is not lost.
-      pendingEvent = event
+      // Cache events so a notification tapped before Dart subscribes is not lost.
+      pendingEvents.append(event)
+      if pendingEvents.count > 10 {
+        pendingEvents.removeFirst()
+      }
     }
+  }
+
+  private func sendNotification(_ userInfo: [AnyHashable: Any], opened: Bool) {
+    send(
+      opened ? "notification_opened" : "notification_received",
+      payload: Self.flatten(userInfo)
+    )
   }
 
   private static func flatten(_ userInfo: [AnyHashable: Any]) -> [String: Any] {
@@ -120,6 +193,27 @@ final class NativeBridge: NSObject, FlutterStreamHandler, UNUserNotificationCent
     return result
   }
 
+  private static func statusString(_ status: UNAuthorizationStatus) -> String {
+    if #available(iOS 14.0, *) {
+      switch status {
+      case .authorized: return "authorized"
+      case .denied: return "denied"
+      case .notDetermined: return "notDetermined"
+      case .provisional: return "provisional"
+      case .ephemeral: return "ephemeral"
+      @unknown default: return "unknown"
+      }
+    }
+
+    switch status {
+    case .authorized: return "authorized"
+    case .denied: return "denied"
+    case .notDetermined: return "notDetermined"
+    case .provisional: return "provisional"
+    @unknown default: return "unknown"
+    }
+  }
+
   // MARK: - FlutterStreamHandler
 
   func onListen(
@@ -127,9 +221,10 @@ final class NativeBridge: NSObject, FlutterStreamHandler, UNUserNotificationCent
     eventSink events: @escaping FlutterEventSink
   ) -> FlutterError? {
     eventSink = events
-    if let pendingEvent = pendingEvent {
-      events(pendingEvent)
-      self.pendingEvent = nil
+    if !pendingEvents.isEmpty {
+      let queued = pendingEvents
+      pendingEvents.removeAll()
+      queued.forEach { events($0) }
     }
     return nil
   }
@@ -146,7 +241,7 @@ final class NativeBridge: NSObject, FlutterStreamHandler, UNUserNotificationCent
     willPresent notification: UNNotification,
     withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
   ) {
-    handle(remoteNotification: notification.request.content.userInfo)
+    sendNotification(notification.request.content.userInfo, opened: false)
     if #available(iOS 14.0, *) {
       completionHandler([.banner, .sound, .badge])
     } else {
@@ -160,9 +255,13 @@ final class NativeBridge: NSObject, FlutterStreamHandler, UNUserNotificationCent
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
     let userInfo = response.notification.request.content.userInfo
-    handle(remoteNotification: userInfo)
+
+    // An explicit deep_link wins; otherwise the booking_id in the payload is
+    // enough for Dart to route to the booking detail.
     if let link = userInfo["deep_link"] as? String, let url = URL(string: link) {
       handle(url: url)
+    } else {
+      sendNotification(userInfo, opened: true)
     }
     completionHandler()
   }

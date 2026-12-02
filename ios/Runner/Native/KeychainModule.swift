@@ -77,9 +77,12 @@ final class KeychainModule {
     guard let data = token.data(using: .utf8) else {
       throw ErrorCode.save
     }
+    // AfterFirstUnlock keeps the token available if the app is launched in
+    // the background, but never syncs it to iCloud or another device.
     let attributes: [String: Any] = [
       kSecValueData as String: data,
-      kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+      kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+      kSecAttrSynchronizable as String: false,
     ]
     var query = baseQuery
     query.merge(attributes) { _, new in new }
