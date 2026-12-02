@@ -50,6 +50,9 @@ abstract class Repository {
 
   Stream<BookingStatusEvent> get statusEvents;
 
+  /// True for the in-app mock so the UI can offer a live-update control.
+  bool get supportsMockStatus => false;
+
   /// Dev-only helper so reviewers can trigger a live status change.
   void emitMockStatus(
       {required String bookingId, required BookingStatus status});

@@ -207,6 +207,9 @@ class ApiRepository implements Repository {
   Stream<BookingStatusEvent> get statusEvents => realtime.events;
 
   @override
+  bool get supportsMockStatus => false;
+
+  @override
   void emitMockStatus({
     required String bookingId,
     required BookingStatus status,

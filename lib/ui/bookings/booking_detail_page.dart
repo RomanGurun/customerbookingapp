@@ -64,6 +64,14 @@ class BookingDetailView extends StatelessWidget {
           }
           final booking = state.booking!;
           final offline = context.watch<ConnectivityCubit>().state == false;
+          final repository = context.read<Repository>();
+          BookingStatus? nextStatus;
+          for (final status in booking.status.allowedNext) {
+            if (status != BookingStatus.cancelled) {
+              nextStatus = status;
+              break;
+            }
+          }
           final content = SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -121,6 +129,23 @@ class BookingDetailView extends StatelessWidget {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Text('Cancel booking'),
+                  ),
+                ],
+                if (repository.supportsMockStatus && nextStatus != null) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => repository.emitMockStatus(
+                      bookingId: booking.id,
+                      status: nextStatus!,
+                    ),
+                    icon: const Icon(Icons.bolt_outlined),
+                    label: Text(
+                      'Simulate ${nextStatus.label.toLowerCase()} update',
+                    ),
+                  ),
+                  Text(
+                    'Mock WebSocket event for the demo.',
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
               ],

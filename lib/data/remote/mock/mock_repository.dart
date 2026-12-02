@@ -319,6 +319,9 @@ class MockRepository implements Repository {
   Stream<BookingStatusEvent> get statusEvents => realtime.events;
 
   @override
+  bool get supportsMockStatus => true;
+
+  @override
   void emitMockStatus({
     required String bookingId,
     required BookingStatus status,
