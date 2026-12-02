@@ -44,9 +44,20 @@ class ServiceDetailCubit extends Cubit<ServiceDetailState> {
 
   Future<void> load() async {
     emit(const ServiceDetailState(status: ServiceDetailStatus.loading));
+    final date = DateTime.now();
+    final ServiceModel service;
     try {
-      final service = await repository.getService(serviceId);
-      final date = DateTime.now();
+      service = await repository.getService(serviceId);
+    } on Failure catch (failure) {
+      emit(ServiceDetailState(
+        status: ServiceDetailStatus.failure,
+        message: failure.message,
+        offline: failure is NetworkFailure,
+      ));
+      return;
+    }
+
+    try {
       final slots = await repository.getSlots(serviceId, date);
       emit(ServiceDetailState(
         status: ServiceDetailStatus.success,
@@ -55,8 +66,12 @@ class ServiceDetailCubit extends Cubit<ServiceDetailState> {
         selectedDate: date,
       ));
     } on Failure catch (failure) {
+      // The cached service is still useful offline; only the slot picker is
+      // unavailable.
       emit(ServiceDetailState(
-        status: ServiceDetailStatus.failure,
+        status: ServiceDetailStatus.success,
+        service: service,
+        selectedDate: date,
         message: failure.message,
         offline: failure is NetworkFailure,
       ));
@@ -95,7 +110,7 @@ extension on ServiceDetailState {
 
   ServiceDetailState copyWithError(String message, bool offline) =>
       ServiceDetailState(
-        status: ServiceDetailStatus.failure,
+        status: ServiceDetailStatus.success,
         service: service,
         slots: slots,
         selectedDate: selectedDate,

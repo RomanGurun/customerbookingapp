@@ -112,8 +112,15 @@ class ApiRepository implements Repository {
 
   @override
   Future<ServiceModel> getService(String id) async {
-    final json = await api.get(ApiEndpoints.service(id));
-    return ServiceModel.fromJson(mapOf(json));
+    try {
+      final json = await api.get(ApiEndpoints.service(id));
+      return ServiceModel.fromJson(mapOf(json));
+    } on NetworkFailure {
+      for (final service in cache?.readServices() ?? const <ServiceModel>[]) {
+        if (service.id == id) return service;
+      }
+      rethrow;
+    }
   }
 
   @override
@@ -155,7 +162,11 @@ class ApiRepository implements Repository {
       final json =
           await api.get(ApiEndpoints.myBookings, queryParameters: query);
       final result = Paged<Booking>.fromJson(mapOf(json), Booking.fromJson);
-      await cache?.cacheBookings(result.items);
+      // Keep a complete snapshot for offline use; filtered responses would
+      // otherwise replace the cache with a subset.
+      if (status == null || status == 'ALL') {
+        await cache?.cacheBookings(result.items);
+      }
       return result;
     } on NetworkFailure {
       var cached = cache?.readBookings() ?? const <Booking>[];
@@ -170,8 +181,15 @@ class ApiRepository implements Repository {
 
   @override
   Future<Booking> getBooking(String id) async {
-    final json = await api.get(ApiEndpoints.booking(id));
-    return Booking.fromJson(mapOf(json));
+    try {
+      final json = await api.get(ApiEndpoints.booking(id));
+      return Booking.fromJson(mapOf(json));
+    } on NetworkFailure {
+      for (final booking in cache?.readBookings() ?? const <Booking>[]) {
+        if (booking.id == id) return booking;
+      }
+      rethrow;
+    }
   }
 
   @override

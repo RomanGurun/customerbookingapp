@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../data/models/slot.dart';
 import '../../data/repository.dart';
+import '../../state/connectivity/connectivity_cubit.dart';
 import '../../state/services/service_detail_cubit.dart';
 import '../common/state_widgets.dart';
 
@@ -50,87 +51,121 @@ class ServiceDetailView extends StatelessWidget {
             );
           }
           final service = state.service!;
-          final content = SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(service.name,
-                    style: Theme.of(context).textTheme.headlineSmall),
-                const SizedBox(height: 8),
-                Text(
-                  '${service.category} · ${service.durationMinutes} min · '
-                  '£${service.price.toStringAsFixed(0)}',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 16),
-                Text(service.description),
-                const SizedBox(height: 16),
-                if (!service.active)
-                  Chip(
-                    avatar: const Icon(Icons.info_outline),
-                    label: const Text('Currently unavailable'),
-                    backgroundColor:
-                        Theme.of(context).colorScheme.errorContainer,
-                  ),
-                const SizedBox(height: 24),
-                Text('Provider',
-                    style: Theme.of(context).textTheme.titleMedium),
-                Text(service.providerName),
-                const SizedBox(height: 24),
-                Text(
-                  'Pick a date',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 48,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: 3,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (context, index) {
-                      final date = DateTime.now().add(Duration(days: index));
-                      final selected = state.selectedDate != null &&
-                          _sameDay(state.selectedDate!, date);
-                      return ChoiceChip(
-                        label: Text(DateFormat('EEE d MMM').format(date)),
-                        selected: selected,
-                        onSelected: (_) =>
-                            context.read<ServiceDetailCubit>().selectDate(date),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  'Available slots',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
-                if (state.availableSlots.isEmpty)
-                  const Text('No slots on this date. Try another day.')
-                else
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: state.availableSlots
-                        .map((slot) => ActionChip(
-                              label: Text(
-                                  DateFormat('HH:mm').format(slot.startTime)),
-                              onPressed: () => Navigator.of(context).pushNamed(
-                                '/bookings/create',
-                                arguments: {
-                                  'serviceId': service.id,
-                                  'slotId': slot.id,
-                                  'date': slot.startTime.toIso8601String(),
+          final offline = context.watch<ConnectivityCubit>().state == false;
+          final content = Column(
+            children: [
+              OfflineBanner(visible: offline),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(service.name,
+                          style: Theme.of(context).textTheme.headlineSmall),
+                      const SizedBox(height: 8),
+                      Text(
+                        '${service.category} · ${service.durationMinutes} min · '
+                        '£${service.price.toStringAsFixed(0)}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(service.description),
+                      if (state.message.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          state.message,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+                      if (!service.active)
+                        Chip(
+                          avatar: const Icon(Icons.info_outline),
+                          label: const Text('Currently unavailable'),
+                          backgroundColor:
+                              Theme.of(context).colorScheme.errorContainer,
+                        ),
+                      const SizedBox(height: 24),
+                      Text('Provider',
+                          style: Theme.of(context).textTheme.titleMedium),
+                      Text(service.providerName),
+                      const SizedBox(height: 24),
+                      Text(
+                        'Pick a date',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            for (var index = 0; index < 3; index++) ...[
+                              if (index > 0) const SizedBox(width: 8),
+                              Builder(
+                                builder: (context) {
+                                  final date =
+                                      DateTime.now().add(Duration(days: index));
+                                  final selected = state.selectedDate != null &&
+                                      _sameDay(state.selectedDate!, date);
+                                  return ChoiceChip(
+                                    label: Text(
+                                      DateFormat('EEE d MMM').format(date),
+                                    ),
+                                    selected: selected,
+                                    onSelected: offline
+                                        ? null
+                                        : (_) => context
+                                            .read<ServiceDetailCubit>()
+                                            .selectDate(date),
+                                  );
                                 },
                               ),
-                            ))
-                        .toList(),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      Text(
+                        'Available slots',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      if (state.availableSlots.isEmpty)
+                        Text(
+                          offline
+                              ? 'Reconnect to check live availability.'
+                              : 'No slots on this date. Try another day.',
+                        )
+                      else
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: state.availableSlots
+                              .map((slot) => ActionChip(
+                                    label: Text(DateFormat('HH:mm')
+                                        .format(slot.startTime)),
+                                    onPressed: offline || !service.active
+                                        ? null
+                                        : () => Navigator.of(context).pushNamed(
+                                              '/bookings/create',
+                                              arguments: {
+                                                'serviceId': service.id,
+                                                'slotId': slot.id,
+                                                'date': slot.startTime
+                                                    .toIso8601String(),
+                                              },
+                                            ),
+                                  ))
+                              .toList(),
+                        ),
+                    ],
                   ),
-              ],
-            ),
+                ),
+              ),
+            ],
           );
           return embedded
               ? content
