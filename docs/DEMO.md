@@ -49,35 +49,37 @@ Keychain rather than Hive.
 On **Services**:
 
 1. Type `clean` in search.
-2. Clear it, then switch between category chips and adjust the price filter.
+2. Clear it, then switch between the category and price-range filters.
 3. Tap **Nearest** to sort by distance; this uses the native Core Location fix.
 
 Mention that failed requests fall back to cached results.
 
 ### 1:05 – 1:35 — Service detail and map
 
-Open **Deep cleaning**.
+Open **Deep cleaning** (or switch to the **Nearby** tab for the multi-pin map):
 
-- Scroll the native MapKit view; tap the pin and note the selected provider.
+- Scroll the provider location `MKMapView` on the detail screen (or tap pins on **Nearby** to jump into a provider).
 - Pick an available date and slot.
-- Tap **Continue** to open the confirmation screen.
+- Tap a slot to open the booking confirmation screen.
 
 ### 1:35 – 2:00 — Confirm a booking
 
 Add a short note, tap **Confirm booking**, and allow notifications when the
 prompt appears. Explain that permission is requested after the first booking so
-the user sees context, not a prompt at launch.
+the user sees context, not a prompt at launch. The app opens directly on the
+newly created booking's detail screen.
 
 ### 2:00 – 2:30 — Booking status and mock WebSocket
 
-Open **Bookings** → the newly created booking, then:
+From the newly created booking detail screen (or **Bookings** → any booking):
 
 1. Show the status timeline.
 2. Tap **Simulate confirmed update** (visible only in mock mode). The status
    chip and timeline update immediately through the mock WebSocket.
 3. Continue with **Simulate in progress update**.
-4. Optionally open seeded booking **b1** and cancel it to show the conflict
-   rules and history.
+4. Navigate back to **Bookings** (try the **Upcoming** filter) and optionally
+   open seeded booking **b1** to cancel it and show confirmation + transition
+   rules.
 
 ### 2:30 – 2:50 — Push and deep link
 
@@ -101,7 +103,7 @@ xcrun simctl openurl booted "serveeasy://bookings/b2"
 
 Turn off Wi-Fi and pull to refresh: cached services and bookings remain
 readable, and booking actions are disabled with an offline banner. Re-enable
-Wi-Fi to recover.
+Wi-Fi to show automatic refresh recovery.
 
 If time allows, launch the same build on an iPad simulator and show the
 master/detail split layout in portrait.

@@ -28,9 +28,28 @@ Platform
 ```
 
 `ServeEasyApp` builds the dependencies in `main.dart`, provides them through
-`MultiRepositoryProvider`/`MultiBlocProvider`, and wires `NativeEventCoordinator`
-above `MaterialApp` so push and deep-link events can route even before a screen
-is visible.
+`MultiRepositoryProvider`/`MultiBlocProvider`, listens for authenticated-to-unauthenticated
+transitions (including `401` responses via `UnauthorizedBus`), and wires
+`NativeEventCoordinator` above `MaterialApp` so push and deep-link events can
+queue during cold start and route once the session check finishes.
+
+## State management choice
+
+ServeEasy uses `flutter_bloc` with **Cubit** rather than full `Bloc`, `Riverpod`,
+or `Provider`:
+
+- **Why Cubit**: Booking and catalogue flows map cleanly to explicit method calls
+  (`load`, `refresh`, `setPriceRange`, `cancel`) emitting immutable `Equatable`
+  states without the boilerplate of separate event classes for simple CRUD screens.
+- **Testability and boundaries**: Cubits depend only on the abstract `Repository`
+  interface, so unit tests verify state transitions, error states, and real-time
+  WebSocket merges synchronously with `MockRepository` and zero UI pumping.
+- **Scaling to 30+ screens**: Only cross-cutting app state (`SessionCubit`,
+  `ConnectivityCubit`) lives above `MaterialApp`. Screen-level Cubits
+  (`ServicesCubit`, `ServiceDetailCubit`, `BookingsCubit`, `BookingDetailCubit`)
+  are scoped to their page or route subtree and disposed automatically when popped,
+  avoiding global provider bloat. Feature modules stay isolated by domain (`auth`,
+  `services`, `bookings`) while sharing `Failure` and `Repository` abstractions.
 
 ## Data flow
 
@@ -79,8 +98,10 @@ to typed `Failure` subclasses.
 - The JWT is never cached in Hive; it lives in the Keychain.
 - On a network failure `ApiRepository` returns cached list/detail data when it
   is available, so screens remain readable.
-- `ConnectivityCubit` drives offline banners, disables date/slot selection, and
-  blocks booking confirmation and cancellation while offline.
+- `ConnectivityCubit` drives offline banners, disables date/slot selection,
+  blocks booking confirmation and cancellation while offline, and triggers
+  open screens and `WebSocketRealtimeClient` to refresh/reconnect automatically
+  when connectivity returns.
 - Realtime reconnects with exponential backoff and jitter after a drop.
 
 ## Responsive layout
