@@ -86,4 +86,27 @@ void main() {
 
     expect(cubit.state.items.single.status, BookingStatus.pending);
   });
+
+  test('live event removes booking when it leaves the active status filter',
+      () async {
+    final booking = Booking.fromJson(buildMockBookings().first);
+    final cubit = BookingsCubit.withState(
+      initialState: BookingsState(
+        status: BookingsStatus.success,
+        filter: 'PENDING',
+        items: [booking],
+      ),
+      repository: repository,
+    );
+    addTearDown(cubit.close);
+
+    realtime.emit(BookingStatusEvent(
+      bookingId: 'b1',
+      status: BookingStatus.confirmed,
+      updatedAt: DateTime(2026, 1, 1, 12),
+    ));
+    await Future<void>.delayed(Duration.zero);
+
+    expect(cubit.state.items, isEmpty);
+  });
 }

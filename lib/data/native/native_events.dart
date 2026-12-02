@@ -67,7 +67,9 @@ class NativeEventBridge {
   NativeEventBridge({EventChannel? channel, bool? enablePlatform})
       : _channel = channel ?? const EventChannel('com.serveeasy/events'),
         _enablePlatform = enablePlatform ??
-            (kIsWeb ? false : defaultTargetPlatform == TargetPlatform.iOS);
+            (!kIsWeb &&
+                (defaultTargetPlatform == TargetPlatform.iOS ||
+                    defaultTargetPlatform == TargetPlatform.android));
 
   final EventChannel _channel;
   final bool _enablePlatform;

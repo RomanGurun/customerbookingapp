@@ -89,7 +89,7 @@ final class NativeBridge: NSObject, FlutterStreamHandler, UNUserNotificationCent
     }
   }
 
-  private func handleNotificationCall(
+  func handleNotificationCall(
     _ call: FlutterMethodCall,
     result: @escaping FlutterResult
   ) {
@@ -122,8 +122,85 @@ final class NativeBridge: NSObject, FlutterStreamHandler, UNUserNotificationCent
         result(nil)
       }
 
+    case "showNotification":
+      showLocalNotification(call.arguments, result: result)
+
     default:
       result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func showLocalNotification(
+    _ arguments: Any?,
+    result: @escaping FlutterResult
+  ) {
+    guard let args = arguments as? [String: Any],
+          let title = (args["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+          !title.isEmpty,
+          let body = (args["body"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+          !body.isEmpty else {
+      result(NativeModuleError(
+        code: "NOTIFICATION_ERROR",
+        message: "Notification title and body are required"
+      ).flutterError)
+      return
+    }
+
+    let bookingId = args["booking_id"] as? String ?? ""
+    let type = args["type"] as? String ?? "status_changed"
+    let deepLink = (args["deep_link"] as? String)
+      ?? (bookingId.isEmpty ? "" : "serveeasy://bookings/\(bookingId)")
+    let delayRaw = (args["delay_seconds"] as? NSNumber)?.doubleValue ?? 0
+    let delaySeconds = max(0.2, delayRaw)
+
+    let content = UNMutableNotificationContent()
+    content.title = title
+    content.body = body
+    content.sound = .default
+    var userInfo: [AnyHashable: Any] = ["type": type]
+    if !bookingId.isEmpty {
+      userInfo["booking_id"] = bookingId
+    }
+    if !deepLink.isEmpty {
+      userInfo["deep_link"] = deepLink
+    }
+    content.userInfo = userInfo
+
+    let trigger = UNTimeIntervalNotificationTrigger(
+      timeInterval: delaySeconds,
+      repeats: false
+    )
+    let suffix = bookingId.isEmpty ? UUID().uuidString : "\(bookingId).\(type).\(Int(Date().timeIntervalSince1970 * 1000))"
+    let request = UNNotificationRequest(
+      identifier: "serveeasy.\(suffix)",
+      content: content,
+      trigger: trigger
+    )
+
+    UNUserNotificationCenter.current().getNotificationSettings { settings in
+      let status = settings.authorizationStatus
+      let authorized: Bool
+      if #available(iOS 14.0, *) {
+        authorized = status == .authorized || status == .provisional || status == .ephemeral
+      } else {
+        authorized = status == .authorized || status == .provisional
+      }
+      guard authorized else {
+        DispatchQueue.main.async { result(nil) }
+        return
+      }
+      UNUserNotificationCenter.current().add(request) { error in
+        DispatchQueue.main.async {
+          if let error {
+            result(NativeModuleError(
+              code: "NOTIFICATION_ERROR",
+              message: error.localizedDescription
+            ).flutterError)
+          } else {
+            result(nil)
+          }
+        }
+      }
     }
   }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:customer_booking/core/connectivity/connectivity_service.dart';
@@ -124,8 +125,8 @@ void main() {
 
     final bookings = await tester.runAsync(() => repository.getBookings());
     expect(bookings!.items.length, 6);
-    expect(bookings.items.last.notes, 'Call on arrival');
-    expect(pushedRoutes, ['/home', '/bookings/${bookings.items.last.id}']);
+    expect(bookings.items.first.notes, 'Call on arrival');
+    expect(pushedRoutes, ['/home', '/bookings/${bookings.items.first.id}']);
   });
 
   testWidgets('confirm booking surfaces 409 conflict without crashing',
@@ -167,5 +168,77 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('This slot was just taken'), findsOneWidget);
+  });
+
+  testWidgets('confirm booking automatically dispatches local notification',
+      (tester) async {
+    const channel = MethodChannel('test.booking_create.notifications');
+    final calls = <MethodCall>[];
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'requestPermission') return true;
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    final realtime = MockRealtimeClient();
+    addTearDown(realtime.dispose);
+    final repository = MockRepository(
+      tokenStore: SecureTokenStore(enablePlatform: false),
+      realtime: realtime,
+      latency: Duration.zero,
+    );
+    final slots = await tester.runAsync(
+      () => repository.getSlots('s1', DateTime.now()),
+    );
+    final openSlot = slots!.firstWhere((slot) => slot.available);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        onGenerateRoute: (settings) => MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => Scaffold(body: Text('route:${settings.name}')),
+        ),
+        home: MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<Repository>.value(value: repository),
+            RepositoryProvider<NotificationService>.value(
+              value:
+                  NotificationService(channel: channel, enablePlatform: true),
+            ),
+          ],
+          child: BlocProvider<ConnectivityCubit>(
+            create: (_) => _OnlineCubit(),
+            child: BookingCreatePage(
+              args: {
+                'serviceId': 's1',
+                'serviceName': 'Deep cleaning',
+                'slotId': openSlot.id,
+                'date': openSlot.startTime.toIso8601String(),
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Confirm booking'));
+    await tester.pumpAndSettle();
+
+    expect(
+      calls.map((c) => c.method),
+      containsAllInOrder(['requestPermission', 'showNotification']),
+    );
+    final showCall = calls.firstWhere((c) => c.method == 'showNotification');
+    final args = Map<String, dynamic>.from(showCall.arguments as Map);
+    expect(args['title'], 'Booking submitted');
+    expect(args['delay_seconds'], 1);
+    expect(args['deep_link'], startsWith('serveeasy://bookings/b'));
   });
 }

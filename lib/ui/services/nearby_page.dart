@@ -164,6 +164,8 @@ class _NearbyPageState extends State<NearbyPage> {
                               NativeMapView(
                                 lat: focus.lat,
                                 lng: focus.lng,
+                                userLat: _liveCoords?.lat ?? data.coords?.lat,
+                                userLng: _liveCoords?.lng ?? data.coords?.lng,
                                 pins: pins,
                                 height: MediaQuery.sizeOf(context).width >= 700
                                     ? 300

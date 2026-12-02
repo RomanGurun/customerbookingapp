@@ -71,4 +71,20 @@ void main() {
 
     expect(event, isA<UnknownNativeEvent>());
   });
+
+  test('parses flat notification payloads without aps wrapper', () {
+    final event = NativeEventBridge.parse(<String, dynamic>{
+      'native_event': 'notification_received',
+      'type': 'status_changed',
+      'booking_id': 'b4',
+      'title': 'Booking confirmed',
+      'body': 'Your Haircut & styling booking (#b4) is now confirmed.',
+    });
+
+    expect(event, isA<PushReceivedEvent>());
+    final push = event as PushReceivedEvent;
+    expect(push.bookingId, 'b4');
+    expect(push.title, 'Booking confirmed');
+    expect(push.body, contains('#b4'));
+  });
 }

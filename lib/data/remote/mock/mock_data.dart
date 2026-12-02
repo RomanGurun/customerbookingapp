@@ -70,13 +70,21 @@ List<Map<String, dynamic>> buildMockSlots() {
   return slots;
 }
 
-List<Map<String, dynamic>> buildMockBookings() {
+List<Map<String, dynamic>> buildMockBookings({String customerName = 'You'}) {
   return [
-    _booking('b1', 's1', 'Deep cleaning', 'Aisha Khan', 'PENDING', 1, 10),
-    _booking('b2', 's2', 'AC repair', 'Rahul Shah', 'CONFIRMED', 2, 11),
-    _booking('b3', 's4', 'Laptop setup', 'Mei Lin', 'IN_PROGRESS', 0, 9),
-    _booking('b4', 's3', 'Hair styling', 'Sara Ahmed', 'COMPLETED', -1, 14),
-    _booking('b5', 's5', 'Grocery delivery', 'Tom Lee', 'CANCELLED', -2, 16),
+    _booking('b1', 's1', 'Deep cleaning', customerName, 'PENDING', 1, 10),
+    _booking('b2', 's2', 'AC repair', customerName, 'CONFIRMED', 2, 11),
+    _booking('b3', 's4', 'Laptop setup', customerName, 'IN_PROGRESS', 0, 9),
+    _booking('b4', 's3', 'Hair styling', customerName, 'COMPLETED', -1, 14),
+    _booking(
+      'b5',
+      's5',
+      'Grocery delivery',
+      customerName,
+      'CANCELLED',
+      -2,
+      16,
+    ),
   ];
 }
 

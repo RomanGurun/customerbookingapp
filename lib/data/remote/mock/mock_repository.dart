@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:convert';
 
 import '../../../core/errors/failure.dart';
@@ -36,11 +37,24 @@ class MockRepository implements Repository {
   late List<Map<String, dynamic>> _services;
   late List<Map<String, dynamic>> _slots;
   late List<Map<String, dynamic>> _bookings;
+  String _customerName = 'You';
+  late int _nextBookingNumber;
 
   void _resetData() {
+    _customerName = 'You';
     _services = _clone(buildMockServices());
     _slots = _clone(buildMockSlots());
-    _bookings = _clone(buildMockBookings());
+    _bookings = _clone(buildMockBookings(customerName: _customerName));
+    _nextBookingNumber = _bookings.length + 1;
+  }
+
+  void _syncCustomerName(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    _customerName = trimmed;
+    for (final booking in _bookings) {
+      booking['customer_name'] = trimmed;
+    }
   }
 
   List<Map<String, dynamic>> _clone(List<Map<String, dynamic>> source) =>
@@ -83,6 +97,7 @@ class MockRepository implements Repository {
       expiresIn: 3600,
     );
     await tokenStore.saveToken(session.token);
+    _syncCustomerName(session.user.name);
     AppLogger.instance.info('Mock login succeeded', tag: 'auth');
     return _delay(session);
   }
@@ -108,6 +123,7 @@ class MockRepository implements Repository {
       expiresIn: 3600,
     );
     await tokenStore.saveToken(session.token);
+    _syncCustomerName(session.user.name);
     return _delay(session);
   }
 
@@ -115,6 +131,7 @@ class MockRepository implements Repository {
   Future<void> logout() async {
     await tokenStore.deleteToken();
     await cache?.clearAll();
+    _resetData();
     return _delay(null);
   }
 
@@ -241,27 +258,28 @@ class MockRepository implements Repository {
 
     slot['available'] = false;
     final service = await getService(serviceId);
+    final nowIso = DateTime.now().toIso8601String();
     final json = <String, dynamic>{
-      'id': 'b${_bookings.length + 1}',
+      'id': 'b${_nextBookingNumber++}',
       'service_id': serviceId,
       'service_name': service.name,
-      'customer_name': 'You',
+      'customer_name': _customerName,
       'date': date.toIso8601String(),
       'slot': slot,
       'status': 'PENDING',
       'notes': notes,
       'address': '12 Baker Street, London',
-      'created_at': DateTime.now().toIso8601String(),
-      'updated_at': DateTime.now().toIso8601String(),
+      'created_at': nowIso,
+      'updated_at': nowIso,
       'timeline': [
         {
           'status': 'PENDING',
-          'changed_at': DateTime.now().toIso8601String(),
+          'changed_at': nowIso,
           'note': 'Booking created',
         },
       ],
     };
-    _bookings.add(json);
+    _bookings.insert(0, json);
     await cache?.cacheBookings(_bookings.map(Booking.fromJson).toList());
     AppLogger.instance.info('Mock booking created', tag: 'booking');
     return _delay(Booking.fromJson(json));
@@ -362,8 +380,11 @@ class MockRepository implements Repository {
     (item['timeline'] as List<dynamic>).add({
       'status': status.wireValue,
       'changed_at': item['updated_at'],
-      'note': 'Updated by admin (mock)',
+      'note': 'Updated via live WebSocket (demo)',
     });
+    if (cache != null) {
+      unawaited(cache!.cacheBookings(_bookings.map(Booking.fromJson).toList()));
+    }
     realtime.emit(BookingStatusEvent(
       bookingId: bookingId,
       status: status,

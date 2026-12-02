@@ -99,6 +99,25 @@ final class RunnerTests: XCTestCase {
     XCTAssertEqual(captured?["booking_id"] as? String, "b2")
   }
 
+  func testShowNotificationRequiresTitleAndBody() {
+    let bridge = NativeBridge()
+    let completed = expectation(description: "showNotification")
+    var output: Any?
+
+    let call = FlutterMethodCall(
+      methodName: "showNotification",
+      arguments: ["title": "", "body": ""]
+    )
+    bridge.handleNotificationCall(call) { result in
+      output = result
+      completed.fulfill()
+    }
+
+    wait(for: [completed], timeout: 2)
+    let error = output as? FlutterError
+    XCTAssertEqual(error?.code, "NOTIFICATION_ERROR")
+  }
+
   private func call(_ method: String, _ arguments: Any? = nil) -> Any? {
     let completed = expectation(description: method)
     var output: Any?

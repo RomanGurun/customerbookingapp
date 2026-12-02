@@ -64,10 +64,11 @@ Open **Deep cleaning** (or switch to the **Nearby** tab for the multi-pin map):
 
 ### 1:35 – 2:00 — Confirm a booking
 
-Add a short note, tap **Confirm booking**, and allow notifications when the
-prompt appears. Explain that permission is requested after the first booking so
-the user sees context, not a prompt at launch. The app opens directly on the
-newly created booking's detail screen.
+1. Add a short note, tap **Confirm booking**, and allow notifications when the
+   prompt appears. Explain that permission is requested after the first booking so
+   the user sees context, not a prompt at launch. Once granted, the app opens
+   directly on the newly created booking's detail screen and automatically
+   triggers an OS booking-submitted notification banner.
 
 ### 2:00 – 2:30 — Booking status and mock WebSocket
 
@@ -75,25 +76,29 @@ From the newly created booking detail screen (or **Bookings** → any booking):
 
 1. Show the status timeline.
 2. Tap **Simulate confirmed update** (visible only in mock mode). The status
-   chip and timeline update immediately through the mock WebSocket.
+   chip and timeline update immediately through the mock WebSocket **and** fire
+   an automatic OS notification banner on both iOS and Android (no Terminal
+   commands required).
 3. Continue with **Simulate in progress update**.
 4. Navigate back to **Bookings** (try the **Upcoming** filter) and optionally
    open seeded booking **b1** to cancel it and show confirmation + transition
    rules.
 
-### 2:30 – 2:50 — Push and deep link
+### 2:30 – 2:50 — Background push and deep link
 
-With the app backgrounded:
+Without Terminal, tap **Test background push (5s)** inside the mock WebSocket
+card and press Home (`Cmd+Shift+H` on iOS or Home on Android). Five seconds
+later, tap the OS notification banner to resume the app straight onto that
+booking via `serveeasy://bookings/{id}`.
+
+You can also trigger simulated APNs payloads manually from Terminal on iOS:
 
 ```bash
 xcrun simctl push booted com.example.serveEasy apns/status_changed.apns
 ```
 
-Tap the notification. It opens the detail page for seeded booking **b2**
-through the `serveeasy://bookings/b2` deep link.
-
-If the app is foregrounded, the same payload displays an in-app banner/snackbar.
-You can also exercise the URL directly:
+Tap the notification to open booking **b2** through `serveeasy://bookings/b2`,
+or exercise the URL directly:
 
 ```bash
 xcrun simctl openurl booted "serveeasy://bookings/b2"

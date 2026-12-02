@@ -106,4 +106,66 @@ void main() {
     expect(find.text('Booking details'), findsOneWidget);
     expect(find.text('#b2'), findsOneWidget);
   });
+
+  testWidgets('foreground notification snackbar opens target booking on View',
+      (tester) async {
+    const eventsChannel = EventChannel('com.serveeasy/events.fg');
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockStreamHandler(
+      eventsChannel,
+      MockStreamHandler.inline(
+        onListen: (arguments, sink) {
+          scheduleMicrotask(() {
+            sink.success(<String, dynamic>{
+              'native_event': 'notification_received',
+              'type': 'status_changed',
+              'booking_id': 'b2',
+              'title': 'Booking confirmed',
+              'body': 'Your AC repair booking (#b2) is now confirmed.',
+            });
+          });
+        },
+      ),
+    );
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockStreamHandler(eventsChannel, null);
+    });
+
+    final tokenStore = SecureTokenStore(enablePlatform: false);
+    await tokenStore.saveToken('jwt-existing');
+    final realtime = MockRealtimeClient();
+    final unauthorizedBus = UnauthorizedBus();
+    addTearDown(() async {
+      realtime.dispose();
+      unauthorizedBus.dispose();
+    });
+
+    await tester.pumpWidget(
+      ServeEasyApp(
+        repository: MockRepository(
+          tokenStore: tokenStore,
+          realtime: realtime,
+          latency: Duration.zero,
+        ),
+        cache: null,
+        tokenStore: tokenStore,
+        connectivity: ConnectivityService(),
+        unauthorizedBus: unauthorizedBus,
+        location: LocationService(enablePlatform: false),
+        nativeEvents:
+            NativeEventBridge(channel: eventsChannel, enablePlatform: true),
+        notifications: NotificationService(enablePlatform: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('View'), findsOneWidget);
+    await tester.tap(find.text('View'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Booking details'), findsOneWidget);
+    expect(find.text('#b2'), findsOneWidget);
+  });
 }

@@ -4,15 +4,20 @@ import 'package:flutter/services.dart';
 import '../core/errors/failure.dart';
 import '../core/logger/app_logger.dart';
 
-/// JWT storage backed by the native Swift Keychain module.
+/// JWT storage backed by native platform security (Swift Keychain on iOS,
+/// Android KeyStore on Android).
 ///
-/// On non-iOS targets a memory-only fallback keeps Flutter UI testable. Nothing
-/// is ever written to SharedPreferences or plain local storage.
+/// On non-mobile targets (and in unit tests with `enablePlatform: false`), a
+/// memory-only fallback is used. Nothing is ever written to plain storage.
 class SecureTokenStore {
   SecureTokenStore({MethodChannel? channel, bool? enablePlatform})
       : _channel = channel ?? const MethodChannel('com.serveeasy/keychain'),
-        _enablePlatform = enablePlatform ??
-            (kIsWeb ? false : defaultTargetPlatform == TargetPlatform.iOS);
+        _enablePlatform = enablePlatform ?? _isMobilePlatform;
+
+  static bool get _isMobilePlatform =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.android);
 
   final MethodChannel _channel;
   final bool _enablePlatform;

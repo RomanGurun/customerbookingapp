@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/models/booking.dart';
 import '../../data/models/booking_status.dart';
+import '../../data/native/notification_service.dart';
 import '../../data/repository.dart';
 import '../../domain/booking_rules.dart';
 import '../../state/bookings/booking_detail_cubit.dart';
@@ -119,7 +122,7 @@ class BookingDetailView extends StatelessWidget {
                                 const Divider(height: AppSpacing.lg),
                                 _InfoRow(
                                   icon: Icons.person_outline_rounded,
-                                  label: 'Customer',
+                                  label: 'Booked by',
                                   value: booking.customerName,
                                 ),
                                 _InfoRow(
@@ -151,54 +154,99 @@ class BookingDetailView extends StatelessWidget {
                             timeline: booking.timeline,
                           ),
                         ),
-                        if (BookingRules.canCancel(booking.status) ||
-                            (repository.supportsMockStatus &&
-                                nextStatus != null)) ...[
+                        if (BookingRules.canCancel(booking.status)) ...[
                           const SizedBox(height: AppSpacing.md),
-                          Wrap(
-                            spacing: AppSpacing.sm,
-                            runSpacing: AppSpacing.sm,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              if (BookingRules.canCancel(booking.status))
-                                FilledButton.tonalIcon(
-                                  onPressed: offline || state.cancelling
-                                      ? null
-                                      : () => _confirmCancel(context),
-                                  icon: state.cancelling
-                                      ? const SizedBox(
-                                          height: 18,
-                                          width: 18,
-                                          child: CircularProgressIndicator(
-                                              strokeWidth: 2),
-                                        )
-                                      : const Icon(Icons.cancel_outlined),
-                                  label: const Text('Cancel booking'),
-                                ),
-                              if (repository.supportsMockStatus &&
-                                  nextStatus != null)
-                                OutlinedButton.icon(
-                                  onPressed: () => repository.emitMockStatus(
-                                    bookingId: booking.id,
-                                    status: nextStatus!,
-                                  ),
-                                  icon: const Icon(Icons.bolt_outlined),
-                                  label: Text(
-                                    'Simulate ${nextStatus.label.toLowerCase()} update',
-                                  ),
-                                ),
-                            ],
+                          FilledButton.tonalIcon(
+                            onPressed: offline || state.cancelling
+                                ? null
+                                : () => _confirmCancel(context),
+                            icon: state.cancelling
+                                ? const SizedBox(
+                                    height: 18,
+                                    width: 18,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.cancel_outlined),
+                            label: const Text('Cancel booking'),
                           ),
-                          if (repository.supportsMockStatus &&
-                              nextStatus != null) ...[
-                            const SizedBox(height: AppSpacing.xs),
-                            Text(
-                              'Mock WebSocket event for the demo.',
-                              style: textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
+                        ],
+                        if (repository.supportsMockStatus) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          Container(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerHighest
+                                  .withValues(alpha: 0.45),
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                              border: Border.all(
+                                color: scheme.outlineVariant,
                               ),
                             ),
-                          ],
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Live WebSocket demo (mock server)',
+                                  style: textTheme.labelLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Simulates server-pushed status updates and '
+                                  'real OS notification banners automatically.',
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.sm),
+                                Wrap(
+                                  spacing: AppSpacing.sm,
+                                  runSpacing: AppSpacing.sm,
+                                  children: [
+                                    if (nextStatus != null)
+                                      OutlinedButton.icon(
+                                        onPressed: offline
+                                            ? null
+                                            : () {
+                                                final target = nextStatus!;
+                                                repository.emitMockStatus(
+                                                  bookingId: booking.id,
+                                                  status: target,
+                                                );
+                                                unawaited(
+                                                  _notifyStatusChange(
+                                                    context: context,
+                                                    booking: booking,
+                                                    status: target,
+                                                  ),
+                                                );
+                                              },
+                                        icon: const Icon(Icons.bolt_outlined),
+                                        label: Text(
+                                          'Simulate ${nextStatus.label.toLowerCase()} update',
+                                        ),
+                                      ),
+                                    TextButton.icon(
+                                      onPressed: offline
+                                          ? null
+                                          : () => _scheduleBackgroundPush(
+                                                context: context,
+                                                booking: booking,
+                                              ),
+                                      icon: const Icon(
+                                        Icons.notifications_active_outlined,
+                                      ),
+                                      label: const Text(
+                                        'Test background push (5s)',
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
                         ],
                       ],
                     ),
@@ -239,6 +287,85 @@ class BookingDetailView extends StatelessWidget {
     if (confirmed == true && context.mounted) {
       await context.read<BookingDetailCubit>().cancel();
     }
+  }
+
+  NotificationService? _maybeNotifications(BuildContext context) {
+    try {
+      return context.read<NotificationService>();
+    } on Object {
+      // Isolated widget tests may render BookingDetailView without a provider.
+      return null;
+    }
+  }
+
+  Future<void> _notifyStatusChange({
+    required BuildContext context,
+    required Booking booking,
+    required BookingStatus status,
+  }) async {
+    final notifications = _maybeNotifications(context);
+    if (notifications == null) return;
+    final permission = await notifications.ensurePermission();
+    if (permission != NotificationPermission.authorized) return;
+
+    final title = switch (status) {
+      BookingStatus.confirmed => 'Booking confirmed',
+      BookingStatus.inProgress => 'Booking in progress',
+      BookingStatus.completed => 'Booking completed',
+      BookingStatus.cancelled => 'Booking cancelled',
+      BookingStatus.pending => 'Booking pending',
+    };
+    await notifications.showBookingNotification(
+      bookingId: booking.id,
+      title: title,
+      body:
+          'Your ${booking.serviceName} booking (#${booking.id}) is now ${status.label.toLowerCase()}.',
+      type: 'status_changed',
+    );
+  }
+
+  Future<void> _scheduleBackgroundPush({
+    required BuildContext context,
+    required Booking booking,
+  }) async {
+    final notifications = _maybeNotifications(context);
+    if (notifications == null) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final permission = await notifications.ensurePermission();
+    if (permission == NotificationPermission.denied) {
+      messenger
+        ?..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: const Text(
+              'Notifications are off — enable them in Settings to test background alerts.',
+            ),
+            action: SnackBarAction(
+              label: 'Settings',
+              onPressed: notifications.openSettings,
+            ),
+          ),
+        );
+      return;
+    }
+    if (permission != NotificationPermission.authorized) return;
+
+    await notifications.showBookingNotification(
+      bookingId: booking.id,
+      title: 'Booking update (#${booking.id})',
+      body: 'Tap to inspect ${booking.serviceName} booking details.',
+      type: 'status_changed',
+      delay: const Duration(seconds: 5),
+    );
+    messenger
+      ?..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Notification arrives in 5s — switch to Home and tap the banner to open #${booking.id}.',
+          ),
+        ),
+      );
   }
 }
 

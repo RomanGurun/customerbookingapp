@@ -16,11 +16,13 @@ class NativeEventCoordinator extends StatefulWidget {
     required this.bridge,
     required this.navigatorKey,
     required this.child,
+    this.currentRouteName,
   });
 
   final NativeEventBridge bridge;
   final GlobalKey<NavigatorState> navigatorKey;
   final Widget child;
+  final String? Function()? currentRouteName;
 
   @override
   State<NativeEventCoordinator> createState() => _NativeEventCoordinatorState();
@@ -86,8 +88,12 @@ class _NativeEventCoordinatorState extends State<NativeEventCoordinator> {
           fallbackMessage: body.isEmpty ? title : '$title: $body',
         );
 
-      case PushReceivedEvent(:final title, :final body):
-        _showMessage(context, body.isEmpty ? title : '$title: $body');
+      case PushReceivedEvent(:final bookingId, :final title, :final body):
+        _showMessage(
+          context,
+          body.isEmpty ? title : '$title: $body',
+          bookingId: bookingId,
+        );
 
       case DeepLinkOpenedEvent(:final url, :final bookingId):
         _openBooking(context, bookingId, fallbackUrl: url);
@@ -136,6 +142,7 @@ class _NativeEventCoordinatorState extends State<NativeEventCoordinator> {
       widget.navigatorKey.currentState?.pushNamed('/login');
       return;
     }
+    if (widget.currentRouteName?.call() == route) return;
     widget.navigatorKey.currentState?.pushNamed(route);
   }
 
@@ -155,9 +162,30 @@ class _NativeEventCoordinatorState extends State<NativeEventCoordinator> {
     return null;
   }
 
-  void _showMessage(BuildContext context, String message) {
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+  void _showMessage(
+    BuildContext context,
+    String message, {
+    String? bookingId,
+  }) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    final targetRoute = bookingId != null && bookingId.isNotEmpty
+        ? '/bookings/$bookingId'
+        : null;
+    final canOpen =
+        targetRoute != null && widget.currentRouteName?.call() != targetRoute;
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          action: canOpen
+              ? SnackBarAction(
+                  label: 'View',
+                  onPressed: () => _openBooking(context, bookingId),
+                )
+              : null,
+        ),
+      );
   }
 }

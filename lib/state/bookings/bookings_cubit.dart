@@ -27,6 +27,7 @@ class BookingsCubit extends Cubit<BookingsState> {
   StreamSubscription<BookingStatusEvent>? _eventSub;
 
   Future<void> load({String? filter, int page = 1}) async {
+    if (isClosed) return;
     final selected = filter ?? state.filter;
     emit(state.copyWith(
       status: page == 1 ? BookingsStatus.loading : state.status,
@@ -36,6 +37,7 @@ class BookingsCubit extends Cubit<BookingsState> {
     ));
     try {
       final result = await repository.getBookings(status: selected, page: page);
+      if (isClosed) return;
       emit(state.copyWith(
         status: BookingsStatus.success,
         items: page == 1 ? result.items : [...state.items, ...result.items],
@@ -44,6 +46,7 @@ class BookingsCubit extends Cubit<BookingsState> {
         lastSynced: DateTime.now(),
       ));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(
         status: BookingsStatus.failure,
         offline: failure is NetworkFailure,
@@ -76,9 +79,11 @@ class BookingsCubit extends Cubit<BookingsState> {
         slotId: slotId,
         notes: notes,
       );
+      if (isClosed) return booking;
       await refresh();
       return booking;
     } on Failure catch (failure) {
+      if (isClosed) return null;
       emit(state.copyWith(
           message: failure.message, offline: failure is NetworkFailure));
       return null;
@@ -88,23 +93,44 @@ class BookingsCubit extends Cubit<BookingsState> {
   Future<bool> cancel(String id) async {
     try {
       await repository.cancelBooking(id);
+      if (isClosed) return true;
       await refresh();
       return true;
     } on Failure catch (failure) {
+      if (isClosed) return false;
       emit(state.copyWith(
           message: failure.message, offline: failure is NetworkFailure));
       return false;
     }
   }
 
+  bool _matchesFilter(BookingStatus status, String filter) {
+    if (filter == 'ALL') return true;
+    if (filter == 'UPCOMING') {
+      return status == BookingStatus.pending ||
+          status == BookingStatus.confirmed ||
+          status == BookingStatus.inProgress;
+    }
+    return status.wireValue == filter;
+  }
+
   void _onStatusEvent(BookingStatusEvent event) {
+    if (isClosed) return;
     AppLogger.instance.info(
       'Live status ${event.bookingId} -> ${event.status.wireValue}',
       tag: 'ws',
     );
     final index = state.items.indexWhere((item) => item.id == event.bookingId);
+    final matchesFilter = _matchesFilter(event.status, state.filter);
     if (index == -1) {
-      unawaited(refresh());
+      if (matchesFilter) {
+        unawaited(refresh());
+      }
+      return;
+    }
+    if (!matchesFilter) {
+      final items = List<Booking>.of(state.items)..removeAt(index);
+      emit(state.copyWith(items: items, lastSynced: DateTime.now()));
       return;
     }
     final current = state.items[index];

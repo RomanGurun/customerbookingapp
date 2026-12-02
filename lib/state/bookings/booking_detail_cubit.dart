@@ -41,14 +41,17 @@ class BookingDetailCubit extends Cubit<BookingDetailState> {
   StreamSubscription<BookingStatusEvent>? _eventSub;
 
   Future<void> load() async {
+    if (isClosed) return;
     emit(const BookingDetailState(status: BookingDetailStatus.loading));
     try {
       final booking = await repository.getBooking(bookingId);
+      if (isClosed) return;
       emit(BookingDetailState(
         status: BookingDetailStatus.success,
         booking: booking,
       ));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(BookingDetailState(
         status: BookingDetailStatus.failure,
         message: failure.message,
@@ -58,6 +61,7 @@ class BookingDetailCubit extends Cubit<BookingDetailState> {
   }
 
   Future<bool> cancel() async {
+    if (isClosed) return false;
     emit(BookingDetailState(
       status: state.status,
       booking: state.booking,
@@ -67,12 +71,14 @@ class BookingDetailCubit extends Cubit<BookingDetailState> {
     ));
     try {
       final updated = await repository.cancelBooking(bookingId);
+      if (isClosed) return false;
       emit(BookingDetailState(
         status: BookingDetailStatus.success,
         booking: updated,
       ));
       return true;
     } on Failure catch (failure) {
+      if (isClosed) return false;
       emit(BookingDetailState(
         status: BookingDetailStatus.success,
         booking: state.booking,

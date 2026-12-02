@@ -21,7 +21,9 @@ class LocationService {
         _updatesChannel = updatesChannel ??
             const EventChannel('com.serveeasy/location_updates'),
         _enablePlatform = enablePlatform ??
-            (kIsWeb ? false : defaultTargetPlatform == TargetPlatform.iOS);
+            (!kIsWeb &&
+                (defaultTargetPlatform == TargetPlatform.iOS ||
+                    defaultTargetPlatform == TargetPlatform.android));
 
   final MethodChannel _channel;
   final EventChannel _updatesChannel;

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -47,8 +49,21 @@ class _BookingCreatePageState extends State<BookingCreatePage> {
       if (!mounted) return;
 
       // First successful booking is a sensible moment to ask for notifications.
-      await _askForNotifications(notifications);
+      final permission = await _askForNotifications(notifications);
       if (!mounted) return;
+      if (permission == NotificationPermission.authorized) {
+        final serviceName = widget.args['serviceName'] as String? ?? 'service';
+        unawaited(
+          notifications.showBookingNotification(
+            bookingId: booking.id,
+            title: 'Booking submitted',
+            body:
+                'Your $serviceName booking (#${booking.id}) is awaiting confirmation.',
+            type: 'booking_submitted',
+            delay: const Duration(seconds: 1),
+          ),
+        );
+      }
       final nav = Navigator.of(context);
       nav.pushNamedAndRemoveUntil('/home', (_) => false, arguments: 2);
       nav.pushNamed('/bookings/${booking.id}');
@@ -61,9 +76,12 @@ class _BookingCreatePageState extends State<BookingCreatePage> {
     }
   }
 
-  Future<void> _askForNotifications(NotificationService notifications) async {
+  Future<NotificationPermission> _askForNotifications(
+      NotificationService notifications) async {
     final permission = await notifications.requestPermission();
-    if (!mounted || permission != NotificationPermission.denied) return;
+    if (!mounted || permission != NotificationPermission.denied) {
+      return permission;
+    }
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -77,6 +95,7 @@ class _BookingCreatePageState extends State<BookingCreatePage> {
         ),
       ),
     );
+    return permission;
   }
 
   @override

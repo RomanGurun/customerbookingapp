@@ -13,7 +13,9 @@ class NotificationService {
       : _channel =
             channel ?? const MethodChannel('com.serveeasy/notifications'),
         _enablePlatform = enablePlatform ??
-            (kIsWeb ? false : defaultTargetPlatform == TargetPlatform.iOS);
+            (!kIsWeb &&
+                (defaultTargetPlatform == TargetPlatform.iOS ||
+                    defaultTargetPlatform == TargetPlatform.android));
 
   final MethodChannel _channel;
   final bool _enablePlatform;
@@ -56,6 +58,45 @@ class NotificationService {
       return NotificationPermission.unknown;
     } on MissingPluginException catch (_) {
       return NotificationPermission.authorized;
+    }
+  }
+
+  Future<NotificationPermission> ensurePermission() async {
+    final current = await status();
+    if (current == NotificationPermission.notDetermined) {
+      return requestPermission();
+    }
+    return current;
+  }
+
+  Future<void> showBookingNotification({
+    required String bookingId,
+    required String title,
+    required String body,
+    String type = 'status_changed',
+    Duration delay = Duration.zero,
+  }) async {
+    if (!_enablePlatform) return;
+    final trimmedTitle = title.trim();
+    final trimmedBody = body.trim();
+    if (trimmedTitle.isEmpty || trimmedBody.isEmpty) return;
+
+    try {
+      await _channel.invokeMethod<void>('showNotification', {
+        'booking_id': bookingId,
+        'title': trimmedTitle,
+        'body': trimmedBody,
+        'type': type,
+        'deep_link': 'serveeasy://bookings/$bookingId',
+        'delay_seconds': delay.inSeconds < 0 ? 0 : delay.inSeconds,
+      });
+    } on PlatformException catch (error) {
+      AppLogger.instance.warning(
+        'Could not show notification: ${error.code}',
+        tag: 'push',
+      );
+    } on MissingPluginException catch (_) {
+      // Non-iOS/Android host or unit test.
     }
   }
 

@@ -48,6 +48,7 @@ class ServeEasyApp extends StatelessWidget {
   final NotificationService notifications;
 
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  final _RouteTracker _routeTracker = _RouteTracker();
 
   @override
   Widget build(BuildContext context) {
@@ -85,8 +86,10 @@ class ServeEasyApp extends StatelessWidget {
           child: NativeEventCoordinator(
             bridge: nativeEvents,
             navigatorKey: _navigatorKey,
+            currentRouteName: () => _routeTracker.currentName,
             child: MaterialApp(
               navigatorKey: _navigatorKey,
+              navigatorObservers: [_routeTracker],
               title: AppBrand.name,
               debugShowCheckedModeBanner: false,
               theme: AppTheme.light(),
@@ -144,4 +147,23 @@ Route<dynamic> _onGenerateRoute(RouteSettings settings) {
     settings: settings,
     builder: (_) => page,
   );
+}
+
+class _RouteTracker extends NavigatorObserver {
+  String? currentName;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    currentName = route.settings.name;
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    currentName = previousRoute?.settings.name;
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    currentName = newRoute?.settings.name;
+  }
 }
