@@ -208,11 +208,11 @@ final class LocationModule: NSObject, CLLocationManagerDelegate, FlutterStreamHa
     }
 
     guard isStreaming else { return }
+    // Keep the same [lat, lng] shape as `currentLocation` so Dart can parse
+    // both paths with one decoder.
     eventSink?([
-      "lat": location.coordinate.latitude,
-      "lng": location.coordinate.longitude,
-      "accuracy": location.horizontalAccuracy,
-      "timestamp": location.timestamp.timeIntervalSince1970,
+      location.coordinate.latitude,
+      location.coordinate.longitude,
     ])
   }
 
