@@ -1,11 +1,11 @@
 {
-    "name": "serve_easy",
-    "short_name": "serve_easy",
+    "name": "ServeEasy",
+    "short_name": "ServeEasy",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0F172A",
+    "theme_color": "#1D4ED8",
+    "description": "ServeEasy — Service Booking and Order Management System.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

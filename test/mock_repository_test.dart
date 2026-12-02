@@ -110,4 +110,18 @@ void main() {
       status: BookingStatus.confirmed,
     );
   });
+
+  test('upcoming filter returns pending, confirmed and in-progress bookings',
+      () async {
+    final upcoming = await repository.getBookings(status: 'UPCOMING');
+    expect(upcoming.items.length, 3);
+    expect(
+      upcoming.items.map((item) => item.status),
+      everyElement(isIn([
+        BookingStatus.pending,
+        BookingStatus.confirmed,
+        BookingStatus.inProgress,
+      ])),
+    );
+  });
 }

@@ -46,6 +46,8 @@ class ServicesState extends Equatable {
     bool? offline,
     String? message,
     bool clearPrice = false,
+    bool clearMinPrice = false,
+    bool clearMaxPrice = false,
   }) {
     return ServicesState(
       status: status ?? this.status,
@@ -54,8 +56,8 @@ class ServicesState extends Equatable {
       hasMore: hasMore ?? this.hasMore,
       query: query ?? this.query,
       category: category ?? this.category,
-      minPrice: clearPrice ? null : minPrice ?? this.minPrice,
-      maxPrice: clearPrice ? null : maxPrice ?? this.maxPrice,
+      minPrice: clearPrice || clearMinPrice ? null : minPrice ?? this.minPrice,
+      maxPrice: clearPrice || clearMaxPrice ? null : maxPrice ?? this.maxPrice,
       sortByDistance: sortByDistance ?? this.sortByDistance,
       offline: offline ?? this.offline,
       message: message ?? this.message,

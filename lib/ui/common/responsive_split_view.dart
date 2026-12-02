@@ -25,7 +25,12 @@ class ResponsiveSplitView extends StatelessWidget {
           children: [
             SizedBox(width: masterWidth, child: list),
             const VerticalDivider(width: 1),
-            Expanded(child: detail),
+            Expanded(
+              child: Material(
+                type: MaterialType.transparency,
+                child: detail,
+              ),
+            ),
           ],
         );
       },

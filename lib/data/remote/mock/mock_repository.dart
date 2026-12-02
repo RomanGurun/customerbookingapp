@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../../../core/errors/failure.dart';
 import '../../../core/logger/app_logger.dart';
 import '../../../domain/booking_rules.dart';
+import '../../local/hive_cache.dart';
 import '../../models/auth_session.dart';
 import '../../models/booking.dart';
 import '../../models/booking_status.dart';
@@ -21,6 +22,7 @@ class MockRepository implements Repository {
   MockRepository({
     required this.tokenStore,
     required this.realtime,
+    this.cache,
     this.latency = const Duration(milliseconds: 250),
   }) {
     _resetData();
@@ -28,6 +30,7 @@ class MockRepository implements Repository {
 
   final SecureTokenStore tokenStore;
   final RealtimeClient realtime;
+  final HiveCache? cache;
   final Duration latency;
 
   late List<Map<String, dynamic>> _services;
@@ -55,7 +58,7 @@ class MockRepository implements Repository {
     throw failure;
   }
 
-  static final _emailPattern = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+  static final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]{2,}$');
 
   @override
   Future<AuthSession> login({
@@ -111,6 +114,7 @@ class MockRepository implements Repository {
   @override
   Future<void> logout() async {
     await tokenStore.deleteToken();
+    await cache?.clearAll();
     return _delay(null);
   }
 
@@ -176,6 +180,13 @@ class MockRepository implements Repository {
       page: page,
       total: total,
     );
+    if (page == 1 &&
+        (q == null || q.trim().isEmpty) &&
+        (category == null || category == 'All') &&
+        minPrice == null &&
+        maxPrice == null) {
+      await cache?.cacheServices(paged.items);
+    }
     return _delay(paged);
   }
 
@@ -251,6 +262,7 @@ class MockRepository implements Repository {
       ],
     };
     _bookings.add(json);
+    await cache?.cacheBookings(_bookings.map(Booking.fromJson).toList());
     AppLogger.instance.info('Mock booking created', tag: 'booking');
     return _delay(Booking.fromJson(json));
   }
@@ -258,17 +270,28 @@ class MockRepository implements Repository {
   @override
   Future<Paged<Booking>> getBookings({String? status, int page = 1}) async {
     var items = _bookings;
-    if (status != null && status != 'ALL') {
+    if (status == 'UPCOMING') {
+      items = items
+          .where((item) =>
+              item['status'] == 'PENDING' ||
+              item['status'] == 'CONFIRMED' ||
+              item['status'] == 'IN_PROGRESS')
+          .toList();
+    } else if (status != null && status != 'ALL') {
       items = items.where((item) => item['status'] == status).toList();
     }
     final total = items.length;
     final start = ((page - 1) * 20).clamp(0, total).toInt();
     final end = (start + 20).clamp(0, total).toInt();
-    return _delay(Paged<Booking>(
+    final result = Paged<Booking>(
       items: items.sublist(start, end).map(Booking.fromJson).toList(),
       page: page,
       total: total,
-    ));
+    );
+    if (page == 1 && (status == null || status == 'ALL')) {
+      await cache?.cacheBookings(result.items);
+    }
+    return _delay(result);
   }
 
   @override
@@ -306,6 +329,7 @@ class MockRepository implements Repository {
       status: BookingStatus.cancelled,
       updatedAt: DateTime.parse(item['updated_at'] as String),
     ));
+    await cache?.cacheBookings(_bookings.map(Booking.fromJson).toList());
     return _delay(Booking.fromJson(item));
   }
 

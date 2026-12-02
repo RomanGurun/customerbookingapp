@@ -15,7 +15,7 @@ final class NativeBridge: NSObject, FlutterStreamHandler, UNUserNotificationCent
   private var eventSink: FlutterEventSink?
   private var pendingEvents: [[String: Any]] = []
 
-  private override init() {
+  override init() {
     super.init()
   }
 
@@ -69,11 +69,24 @@ final class NativeBridge: NSObject, FlutterStreamHandler, UNUserNotificationCent
     channels = [keychainChannel, locationChannel, notificationsChannel]
   }
 
-  /// Installs the notification delegate. Authorization is *not* requested here:
-  /// asking at launch is noisy and has no context, so Dart asks after the first
-  /// successful booking instead.
+  /// Installs the notification delegate and refreshes APNs registration if
+  /// permission was already granted in a prior session. Authorization itself
+  /// is requested later after the first booking so the prompt has context.
   func configureNotifications() {
     UNUserNotificationCenter.current().delegate = self
+    UNUserNotificationCenter.current().getNotificationSettings { settings in
+      let status = settings.authorizationStatus
+      let authorized: Bool
+      if #available(iOS 14.0, *) {
+        authorized = status == .authorized || status == .provisional || status == .ephemeral
+      } else {
+        authorized = status == .authorized || status == .provisional
+      }
+      guard authorized else { return }
+      DispatchQueue.main.async {
+        UIApplication.shared.registerForRemoteNotifications()
+      }
+    }
   }
 
   private func handleNotificationCall(

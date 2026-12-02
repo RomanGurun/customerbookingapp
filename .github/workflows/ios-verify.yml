@@ -54,18 +54,30 @@ jobs:
           set -euo pipefail
           UDID=$(xcrun simctl list devices available -j \
             | jq -r '[.devices[] | .[] | select(.name | contains("iPhone")) | select(.isAvailable == true) | .udid][0]')
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
           LOG="$RUNNER_TEMP/xctest.log"
+          # Ad-hoc Simulator signing preserves local entitlements required by
+          # iOS Keychain Services (SecItemAdd/CopyMatching) without a Team ID.
           if ! xcodebuild test \
             -workspace ios/Runner.xcworkspace \
             -scheme Runner \
             -destination "id=$UDID" \
             -only-testing:RunnerTests \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$LOG"; then
+            -parallel-testing-enabled NO \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGNING_REQUIRED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES 2>&1 | tee "$LOG"; then
             echo "::error title=XCTest failed::xcodebuild test exited with an error (log: xctest.log)"
-            grep -Ei "(error:|fatal error|testing failed|test failed|build failed)" "$LOG" \
+            grep -Ei "(error:|fatal error|testing failed|test failed|build failed|failed on|failing tests)" "$LOG" \
               | head -40 \
               | sed 's/%/%25/g' \
               | while IFS= read -r line; do echo "::error::$line"; done || true
+            echo "::group::Last 60 lines of xctest.log"
+            tail -n 60 "$LOG" || true
+            echo "::endgroup::"
             exit 1
           fi
 

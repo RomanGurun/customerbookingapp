@@ -36,7 +36,10 @@ class AuthInterceptor extends Interceptor {
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
-    if (err.response?.statusCode == 401) {
+    final path = err.requestOptions.path;
+    final isAuthEndpoint =
+        path == ApiEndpoints.login || path == ApiEndpoints.register;
+    if (err.response?.statusCode == 401 && !isAuthEndpoint) {
       AppLogger.instance.info('Received 401, signing user out', tag: 'auth');
       onUnauthorized?.call();
     }

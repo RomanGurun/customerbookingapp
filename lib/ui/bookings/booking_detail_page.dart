@@ -8,6 +8,8 @@ import '../../data/repository.dart';
 import '../../domain/booking_rules.dart';
 import '../../state/bookings/booking_detail_cubit.dart';
 import '../../state/connectivity/connectivity_cubit.dart';
+import '../common/app_theme.dart';
+import '../common/design_widgets.dart';
 import '../common/state_widgets.dart';
 
 class BookingDetailPage extends StatelessWidget {
@@ -36,128 +38,182 @@ class BookingDetailView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
     return BlocProvider<BookingDetailCubit>(
       create: (context) => BookingDetailCubit(
         repository: context.read<Repository>(),
         bookingId: bookingId,
       ),
-      child: BlocConsumer<BookingDetailCubit, BookingDetailState>(
-        listener: (context, state) {
-          if (state.message.isNotEmpty &&
-              state.booking != null &&
-              !state.cancelling) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(state.message)),
-            );
-          }
-        },
-        builder: (context, state) {
-          if (state.status == BookingDetailStatus.loading) {
-            return const LoadingView(label: 'Loading booking…');
-          }
-          if (state.status == BookingDetailStatus.failure ||
-              state.booking == null) {
-            return ErrorView(
-              message: state.message,
-              onRetry: () => context.read<BookingDetailCubit>().load(),
-            );
-          }
-          final booking = state.booking!;
-          final offline = context.watch<ConnectivityCubit>().state == false;
-          final repository = context.read<Repository>();
-          BookingStatus? nextStatus;
-          for (final status in booking.status.allowedNext) {
-            if (status != BookingStatus.cancelled) {
-              nextStatus = status;
-              break;
+      child: BlocListener<ConnectivityCubit, bool>(
+        listenWhen: (previous, current) => !previous && current,
+        listener: (context, _) => context.read<BookingDetailCubit>().load(),
+        child: BlocConsumer<BookingDetailCubit, BookingDetailState>(
+          listener: (context, state) {
+            if (state.message.isNotEmpty &&
+                state.booking != null &&
+                !state.cancelling) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(state.message)),
+              );
             }
-          }
-          final content = SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          },
+          builder: (context, state) {
+            if (state.status == BookingDetailStatus.loading) {
+              return const LoadingView(label: 'Loading booking…');
+            }
+            if (state.status == BookingDetailStatus.failure ||
+                state.booking == null) {
+              return ErrorView(
+                message: state.message,
+                onRetry: () => context.read<BookingDetailCubit>().load(),
+              );
+            }
+            final booking = state.booking!;
+            final offline = context.watch<ConnectivityCubit>().state == false;
+            final repository = context.read<Repository>();
+            BookingStatus? nextStatus;
+            for (final status in booking.status.allowedNext) {
+              if (status != BookingStatus.cancelled) {
+                nextStatus = status;
+                break;
+              }
+            }
+            final content = Column(
               children: [
-                Row(
-                  children: [
-                    Chip(label: Text(booking.status.label)),
-                    const Spacer(),
-                    Text(
-                      '#${booking.id}',
-                      style: Theme.of(context).textTheme.bodySmall,
+                OfflineBanner(visible: offline),
+                Expanded(
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    StatusBadge(status: booking.status),
+                                    const Spacer(),
+                                    Text(
+                                      '#${booking.id}',
+                                      style: textTheme.labelMedium?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: AppSpacing.sm),
+                                Text(
+                                  booking.serviceName,
+                                  style: textTheme.headlineSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const Divider(height: AppSpacing.lg),
+                                _InfoRow(
+                                  icon: Icons.person_outline_rounded,
+                                  label: 'Customer',
+                                  value: booking.customerName,
+                                ),
+                                _InfoRow(
+                                  icon: Icons.calendar_today_outlined,
+                                  label: 'When',
+                                  value: DateFormat('EEE d MMM · HH:mm')
+                                      .format(booking.slot.startTime),
+                                ),
+                                _InfoRow(
+                                  icon: Icons.location_on_outlined,
+                                  label: 'Address',
+                                  value: booking.address,
+                                ),
+                                if (booking.notes.isNotEmpty)
+                                  _InfoRow(
+                                    icon: Icons.notes_rounded,
+                                    label: 'Notes',
+                                    value: booking.notes,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        SectionCard(
+                          title: 'Status history',
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          child: BookingTimelineView(
+                            timeline: booking.timeline,
+                          ),
+                        ),
+                        if (BookingRules.canCancel(booking.status) ||
+                            (repository.supportsMockStatus &&
+                                nextStatus != null)) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          Wrap(
+                            spacing: AppSpacing.sm,
+                            runSpacing: AppSpacing.sm,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (BookingRules.canCancel(booking.status))
+                                FilledButton.tonalIcon(
+                                  onPressed: offline || state.cancelling
+                                      ? null
+                                      : () => _confirmCancel(context),
+                                  icon: state.cancelling
+                                      ? const SizedBox(
+                                          height: 18,
+                                          width: 18,
+                                          child: CircularProgressIndicator(
+                                              strokeWidth: 2),
+                                        )
+                                      : const Icon(Icons.cancel_outlined),
+                                  label: const Text('Cancel booking'),
+                                ),
+                              if (repository.supportsMockStatus &&
+                                  nextStatus != null)
+                                OutlinedButton.icon(
+                                  onPressed: () => repository.emitMockStatus(
+                                    bookingId: booking.id,
+                                    status: nextStatus!,
+                                  ),
+                                  icon: const Icon(Icons.bolt_outlined),
+                                  label: Text(
+                                    'Simulate ${nextStatus.label.toLowerCase()} update',
+                                  ),
+                                ),
+                            ],
+                          ),
+                          if (repository.supportsMockStatus &&
+                              nextStatus != null) ...[
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              'Mock WebSocket event for the demo.',
+                              style: textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ],
                     ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Text(booking.serviceName,
-                    style: Theme.of(context).textTheme.headlineSmall),
-                const SizedBox(height: 12),
-                _InfoRow(label: 'Customer', value: booking.customerName),
-                _InfoRow(
-                  label: 'When',
-                  value: DateFormat('EEE d MMM · HH:mm').format(
-                    booking.slot.startTime,
                   ),
                 ),
-                _InfoRow(label: 'Address', value: booking.address),
-                if (booking.notes.isNotEmpty)
-                  _InfoRow(label: 'Notes', value: booking.notes),
-                const SizedBox(height: 24),
-                Text('Status history',
-                    style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 8),
-                Column(
-                  children: booking.timeline.map((change) {
-                    return ListTile(
-                      leading: const Icon(Icons.circle, size: 10),
-                      title: Text(change.status.label),
-                      subtitle: Text(
-                        DateFormat('d MMM · HH:mm').format(change.changedAt),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                if (BookingRules.canCancel(booking.status)) ...[
-                  const SizedBox(height: 16),
-                  FilledButton.tonal(
-                    onPressed: offline || state.cancelling
-                        ? null
-                        : () => _confirmCancel(context),
-                    child: state.cancelling
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Cancel booking'),
-                  ),
-                ],
-                if (repository.supportsMockStatus && nextStatus != null) ...[
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: () => repository.emitMockStatus(
-                      bookingId: booking.id,
-                      status: nextStatus!,
-                    ),
-                    icon: const Icon(Icons.bolt_outlined),
-                    label: Text(
-                      'Simulate ${nextStatus.label.toLowerCase()} update',
-                    ),
-                  ),
-                  Text(
-                    'Mock WebSocket event for the demo.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
               ],
-            ),
-          );
-          return embedded
-              ? content
-              : RefreshIndicator(
-                  onRefresh: () => context.read<BookingDetailCubit>().load(),
-                  child: content,
-                );
-        },
+            );
+            return embedded
+                ? content
+                : RefreshIndicator(
+                    onRefresh: () => context.read<BookingDetailCubit>().load(),
+                    child: content,
+                  );
+          },
+        ),
       ),
     );
   }
@@ -187,21 +243,34 @@ class BookingDetailView extends StatelessWidget {
 }
 
 class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.label, required this.value});
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
 
+  final IconData icon;
   final String label;
   final String value;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Icon(icon, size: 18, color: scheme.onSurfaceVariant),
+          const SizedBox(width: AppSpacing.sm),
           SizedBox(
-            width: 90,
-            child: Text(label, style: Theme.of(context).textTheme.labelLarge),
+            width: 82,
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+            ),
           ),
           Expanded(child: Text(value)),
         ],

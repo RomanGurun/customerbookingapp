@@ -16,6 +16,8 @@ class ServicesCubit extends Cubit<ServicesState> {
   final Future<({double lat, double lng})?> Function() location;
 
   int _loadId = 0;
+  Timer? _debounce;
+  Completer<void>? _debounceCompleter;
 
   Future<void> load({int page = 1}) async {
     final id = ++_loadId;
@@ -72,10 +74,20 @@ class ServicesCubit extends Cubit<ServicesState> {
     return load(page: state.page + 1);
   }
 
-  Future<void> setQuery(String value) async {
+  Future<void> setQuery(String value) {
     emit(state.copyWith(query: value));
-    await Future<void>.delayed(const Duration(milliseconds: 250));
-    await refresh();
+    _debounce?.cancel();
+    final previous = _debounceCompleter;
+    if (previous != null && !previous.isCompleted) {
+      previous.complete();
+    }
+    final completer = Completer<void>();
+    _debounceCompleter = completer;
+    _debounce = Timer(const Duration(milliseconds: 250), () async {
+      await refresh();
+      if (!completer.isCompleted) completer.complete();
+    });
+    return completer.future;
   }
 
   Future<void> setCategory(String value) async {
@@ -84,12 +96,27 @@ class ServicesCubit extends Cubit<ServicesState> {
   }
 
   Future<void> setPriceRange(double? min, double? max) async {
-    emit(state.copyWith(minPrice: min, maxPrice: max));
+    emit(state.copyWith(
+      minPrice: min,
+      maxPrice: max,
+      clearMinPrice: min == null,
+      clearMaxPrice: max == null,
+    ));
     await refresh();
   }
 
   Future<void> setSortByDistance(bool value) async {
     emit(state.copyWith(sortByDistance: value));
     await refresh();
+  }
+
+  @override
+  Future<void> close() {
+    _debounce?.cancel();
+    final pending = _debounceCompleter;
+    if (pending != null && !pending.isCompleted) {
+      pending.complete();
+    }
+    return super.close();
   }
 }

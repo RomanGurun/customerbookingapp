@@ -20,10 +20,11 @@ final class LocationModule: NSObject, CLLocationManagerDelegate, FlutterStreamHa
   }
 
   private let manager = CLLocationManager()
-  private var authorizationContinuation: CheckedContinuation<CLAuthorizationStatus, Never>?
-  private var locationContinuation: CheckedContinuation<CLLocationCoordinate2D, Error>?
+  private var authorizationContinuations: [CheckedContinuation<CLAuthorizationStatus, Never>] = []
+  private var locationContinuations: [CheckedContinuation<CLLocationCoordinate2D, Error>] = []
   private var timeoutWork: DispatchWorkItem?
   private var eventSink: FlutterEventSink?
+  private var hasListener = false
   private var isStreaming = false
 
   override init() {
@@ -75,7 +76,10 @@ final class LocationModule: NSObject, CLLocationManagerDelegate, FlutterStreamHa
     try await ensureAuthorization()
 
     return try await withCheckedThrowingContinuation { continuation in
-      locationContinuation = continuation
+      let shouldRequest = locationContinuations.isEmpty
+      locationContinuations.append(continuation)
+      guard shouldRequest else { return }
+
       manager.requestLocation()
 
       let work = DispatchWorkItem { [weak self] in
@@ -94,8 +98,11 @@ final class LocationModule: NSObject, CLLocationManagerDelegate, FlutterStreamHa
     case .notDetermined:
       let status = await withCheckedContinuation {
         (continuation: CheckedContinuation<CLAuthorizationStatus, Never>) in
-        authorizationContinuation = continuation
-        manager.requestWhenInUseAuthorization()
+        let shouldRequest = authorizationContinuations.isEmpty
+        authorizationContinuations.append(continuation)
+        if shouldRequest {
+          manager.requestWhenInUseAuthorization()
+        }
       }
       switch status {
       case .authorizedWhenInUse, .authorizedAlways:
@@ -116,13 +123,15 @@ final class LocationModule: NSObject, CLLocationManagerDelegate, FlutterStreamHa
     timeoutWork?.cancel()
     timeoutWork = nil
 
-    let continuation = locationContinuation
-    locationContinuation = nil
-    switch result {
-    case .success(let coordinate):
-      continuation?.resume(returning: coordinate)
-    case .failure(let error):
-      continuation?.resume(throwing: error)
+    let continuations = locationContinuations
+    locationContinuations.removeAll()
+    for continuation in continuations {
+      switch result {
+      case .success(let coordinate):
+        continuation.resume(returning: coordinate)
+      case .failure(let error):
+        continuation.resume(throwing: error)
+      }
     }
   }
 
@@ -132,21 +141,26 @@ final class LocationModule: NSObject, CLLocationManagerDelegate, FlutterStreamHa
     withArguments arguments: Any?,
     eventSink events: @escaping FlutterEventSink
   ) -> FlutterError? {
+    hasListener = true
     eventSink = events
 
     Task { @MainActor in
       do {
         try await ensureAuthorization()
+        guard hasListener else { return }
         isStreaming = true
         manager.startUpdatingLocation()
       } catch {
-        events(error.asFlutterError)
+        if hasListener {
+          events(error.asFlutterError)
+        }
       }
     }
     return nil
   }
 
   func onCancel(withArguments arguments: Any?) -> FlutterError? {
+    hasListener = false
     eventSink = nil
     stopUpdates()
     return nil
@@ -174,9 +188,13 @@ final class LocationModule: NSObject, CLLocationManagerDelegate, FlutterStreamHa
   private func handleAuthorizationChange() {
     let status = authorizationStatus
 
-    if let continuation = authorizationContinuation {
-      authorizationContinuation = nil
-      continuation.resume(returning: status)
+    if !authorizationContinuations.isEmpty {
+      // CLLocationManager delivers an initial `.notDetermined` callback before
+      // the user acts on the prompt; wait for an actual decision.
+      guard status != .notDetermined else { return }
+      let continuations = authorizationContinuations
+      authorizationContinuations.removeAll()
+      continuations.forEach { $0.resume(returning: status) }
       return
     }
 
@@ -200,7 +218,7 @@ final class LocationModule: NSObject, CLLocationManagerDelegate, FlutterStreamHa
   ) {
     guard let location = locations.last else { return }
 
-    if locationContinuation != nil {
+    if !locationContinuations.isEmpty {
       finishCurrent(with: .success(location.coordinate))
       if !isStreaming {
         manager.stopUpdatingLocation()
@@ -217,7 +235,7 @@ final class LocationModule: NSObject, CLLocationManagerDelegate, FlutterStreamHa
   }
 
   func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-    if locationContinuation != nil {
+    if !locationContinuations.isEmpty {
       finishCurrent(with: .failure(NativeModuleError(
         code: "LOCATION_UNAVAILABLE",
         message: error.localizedDescription

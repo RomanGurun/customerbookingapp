@@ -6,6 +6,7 @@ import 'package:customer_booking/data/models/booking.dart';
 import 'package:customer_booking/data/realtime/realtime_client.dart';
 import 'package:customer_booking/data/remote/mock/mock_data.dart';
 import 'package:customer_booking/data/remote/mock/mock_repository.dart';
+import 'package:customer_booking/data/repository.dart';
 import 'package:customer_booking/data/secure_token_store.dart';
 import 'package:customer_booking/state/bookings/bookings_cubit.dart';
 import 'package:customer_booking/state/bookings/bookings_state.dart';
@@ -71,5 +72,34 @@ void main() {
     expect(find.text('My bookings'), findsOneWidget);
     expect(items.first.serviceName, isNotEmpty);
     expect(find.byType(ListTile), findsWidgets);
+  });
+
+  testWidgets('split view switches booking details when another item is tapped',
+      (tester) async {
+    tester.view.physicalSize = const Size(900, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RepositoryProvider<Repository>.value(
+          value: repository,
+          child: BlocProvider<ConnectivityCubit>(
+            create: (_) => ConnectivityCubit(ConnectivityService()),
+            child: const BookingsPage(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Deep cleaning'));
+    await tester.pumpAndSettle();
+    expect(find.text('#b1'), findsOneWidget);
+
+    await tester.tap(find.text('AC repair'));
+    await tester.pumpAndSettle();
+    expect(find.text('#b2'), findsOneWidget);
   });
 }

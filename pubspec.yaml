@@ -1,5 +1,5 @@
 name: customer_booking
-description: "A new Flutter project."
+description: "ServeEasy — Service Booking and Order Management mobile app."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -40,7 +40,7 @@ dependencies:
   web_socket_channel: ^3.0.3
   hive: ^2.2.3
   hive_flutter: ^1.1.0
-  connectivity_plus: ^7.3.2
+  connectivity_plus: ^6.1.5
   intl: ^0.20.3
 
 dev_dependencies:

@@ -15,10 +15,12 @@ cover the full journey so the project can be reviewed offline.
   distance sorting.
 - Service detail with provider map, available dates and slots, and booking
   confirmation.
-- Booking list and detail with a status timeline, cancellation, and live status
-  updates over WebSocket.
+- Booking list (`Upcoming`, `Completed`, `Cancelled`, plus individual status filters)
+  and detail with a status timeline, cancellation, and live status updates over
+  WebSocket.
 - Offline mode: cached services and bookings stay readable, cached detail pages
-  open, and booking actions are disabled until connectivity returns.
+  open, booking actions are disabled until connectivity returns, and screens
+  refresh automatically when back online.
 - Push notifications and deep links routed into the matching booking.
 - Responsive layout: a master/detail split view on iPad and regular-width
   screens, with navigation stacks on phones.
@@ -167,9 +169,10 @@ flutter analyze
 flutter test
 ```
 
-The Dart suite covers models, booking rules, the mock repository, cubits,
-native event parsing, location fallback, offline booking, responsive split
-layout, phone navigation, and live-status updates.
+The Dart suite covers models, booking rules, the auth interceptor, the mock
+repository, cubits, native event parsing, location fallback, offline booking,
+booking confirmation, responsive split layout switching, 401/deep-link routing,
+and live-status updates.
 
 Native XCTest covers Keychain round trips, empty-token validation, and error
 mapping. Run it from Xcode with the `Runner` scheme, or:

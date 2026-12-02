@@ -5,18 +5,11 @@ import Security
 /// JWT storage in the iOS Keychain. The Flutter side never receives a file path
 /// or writes the token to Hive/SharedPreferences.
 final class KeychainModule {
-  private enum ErrorCode {
-    static let save = NativeModuleError(
+  private static func keychainError(_ action: String, status: OSStatus? = nil) -> NativeModuleError {
+    let suffix = status.map { " (OSStatus: \($0))" } ?? ""
+    return NativeModuleError(
       code: "KEYCHAIN_ERROR",
-      message: "Could not save the token to the Keychain"
-    )
-    static let read = NativeModuleError(
-      code: "KEYCHAIN_ERROR",
-      message: "Could not read the token from the Keychain"
-    )
-    static let delete = NativeModuleError(
-      code: "KEYCHAIN_ERROR",
-      message: "Could not delete the token from the Keychain"
+      message: "Could not \(action) the token in the Keychain\(suffix)"
     )
   }
 
@@ -75,7 +68,7 @@ final class KeychainModule {
 
   private func save(_ token: String) throws {
     guard let data = token.data(using: .utf8) else {
-      throw ErrorCode.save
+      throw Self.keychainError("encode")
     }
     // AfterFirstUnlock keeps the token available if the app is launched in
     // the background, but never syncs it to iCloud or another device.
@@ -93,10 +86,14 @@ final class KeychainModule {
         baseQuery as CFDictionary,
         attributes as CFDictionary
       )
-      guard updateStatus == errSecSuccess else { throw ErrorCode.save }
+      guard updateStatus == errSecSuccess else {
+        throw Self.keychainError("update", status: updateStatus)
+      }
       return
     }
-    guard addStatus == errSecSuccess else { throw ErrorCode.save }
+    guard addStatus == errSecSuccess else {
+      throw Self.keychainError("save", status: addStatus)
+    }
   }
 
   private func read() throws -> String? {
@@ -114,7 +111,7 @@ final class KeychainModule {
       let data = item as? Data,
       let token = String(data: data, encoding: .utf8)
     else {
-      throw ErrorCode.read
+      throw Self.keychainError("read", status: status)
     }
     return token
   }
@@ -122,7 +119,7 @@ final class KeychainModule {
   private func delete() throws {
     let status = SecItemDelete(baseQuery as CFDictionary)
     guard status == errSecSuccess || status == errSecItemNotFound else {
-      throw ErrorCode.delete
+      throw Self.keychainError("delete", status: status)
     }
   }
 }

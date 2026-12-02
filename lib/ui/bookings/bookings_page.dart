@@ -3,17 +3,20 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/models/booking.dart';
-import '../../data/models/booking_status.dart';
 import '../../data/repository.dart';
 import '../../state/bookings/bookings_cubit.dart';
 import '../../state/bookings/bookings_state.dart';
 import '../../state/connectivity/connectivity_cubit.dart';
+import '../common/app_theme.dart';
+import '../common/design_widgets.dart';
 import '../common/responsive_split_view.dart';
+import '../common/semantics.dart';
 import '../common/state_widgets.dart';
 import 'booking_detail_page.dart';
 
 const _tabs = [
   'ALL',
+  'UPCOMING',
   'PENDING',
   'CONFIRMED',
   'IN_PROGRESS',
@@ -36,44 +39,62 @@ class _BookingsPageState extends State<BookingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final child = Builder(
-      builder: (context) {
-        final offline = context.watch<ConnectivityCubit>().state == false;
-        return ResponsiveSplitView(
-          list: Scaffold(
-            appBar: AppBar(
-              title: const Text('My bookings'),
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.refresh),
-                  tooltip: 'Refresh bookings',
-                  onPressed: () => context.read<BookingsCubit>().refresh(),
-                ),
-              ],
-            ),
-            body: Column(
-              children: [
-                OfflineBanner(
-                    visible: offline ||
-                        context.watch<BookingsCubit>().state.offline),
-                _FilterTabs(
-                    selected: context.watch<BookingsCubit>().state.filter),
-                _LastSynced(
-                    time: context.watch<BookingsCubit>().state.lastSynced),
-                Expanded(
+    final child = BlocListener<ConnectivityCubit, bool>(
+      listenWhen: (previous, current) => !previous && current,
+      listener: (context, _) => context.read<BookingsCubit>().refresh(),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isSplit = constraints.maxWidth >= 600;
+          final offline = context.watch<ConnectivityCubit>().state == false;
+          final bookingsState = context.watch<BookingsCubit>().state;
+          return ResponsiveSplitView(
+            list: Scaffold(
+              appBar: AppBar(
+                title: const Text('My bookings'),
+                actions: [
+                  SemanticIconButton(
+                    icon: Icons.refresh_rounded,
+                    label: 'Refresh bookings',
+                    onPressed: () => context.read<BookingsCubit>().refresh(),
+                  ),
+                ],
+              ),
+              body: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  OfflineBanner(visible: offline || bookingsState.offline),
+                  const SizedBox(height: AppSpacing.xs),
+                  _FilterTabs(selected: bookingsState.filter),
+                  _LastSynced(time: bookingsState.lastSynced),
+                  Expanded(
                     child: _BookingList(
-                        selectedId: _selectedId,
-                        onSelect: (id) {
-                          setState(() => _selectedId = id);
-                        })),
-              ],
+                      selectedId: _selectedId,
+                      onSelect: (id) {
+                        setState(() => _selectedId = id);
+                        if (!isSplit) {
+                          Navigator.of(context).pushNamed('/bookings/$id');
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          detail: _selectedId == null
-              ? const Center(child: Text('Select a booking to see details'))
-              : BookingDetailView(bookingId: _selectedId!, embedded: true),
-        );
-      },
+            detail: _selectedId == null
+                ? const EmptyDetailPlaceholder(
+                    icon: Icons.event_note_outlined,
+                    title: 'Select a booking',
+                    subtitle:
+                        'Choose a booking to inspect its status timeline, notes, and live updates.',
+                  )
+                : BookingDetailView(
+                    key: ValueKey<String>(_selectedId!),
+                    bookingId: _selectedId!,
+                    embedded: true,
+                  ),
+          );
+        },
+      ),
     );
 
     return widget.cubit != null
@@ -95,11 +116,14 @@ class _FilterTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.xs,
+      ),
       child: Row(
         children: [
           for (var index = 0; index < _tabs.length; index++) ...[
-            if (index > 0) const SizedBox(width: 8),
+            if (index > 0) const SizedBox(width: AppSpacing.sm),
             Builder(
               builder: (context) {
                 final value = _tabs[index];
@@ -129,11 +153,29 @@ class _LastSynced extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (time == null) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      child: Text(
-        'Last synced ${DateFormat('HH:mm:ss').format(time!)}',
-        style: Theme.of(context).textTheme.bodySmall,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.xs,
+        AppSpacing.lg,
+        AppSpacing.sm,
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.sync_rounded,
+            size: 14,
+            color: scheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            'Last synced ${DateFormat('HH:mm:ss').format(time!)}',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+          ),
+        ],
       ),
     );
   }
@@ -147,10 +189,13 @@ class _BookingList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
     return BlocBuilder<BookingsCubit, BookingsState>(
       builder: (context, state) {
         if (state.status == BookingsStatus.loading && state.items.isEmpty) {
-          return const LoadingView();
+          return const LoadingView(label: 'Loading bookings…');
         }
         if (state.status == BookingsStatus.failure && state.items.isEmpty) {
           return ErrorView(
@@ -165,32 +210,86 @@ class _BookingList extends StatelessWidget {
             onRetry: () => context.read<BookingsCubit>().refresh(),
           );
         }
-        return RefreshIndicator(
-          onRefresh: () => context.read<BookingsCubit>().refresh(),
-          child: ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: state.items.length,
-            itemBuilder: (context, index) {
-              final booking = state.items[index];
-              return Card(
-                child: ListTile(
-                  selected: booking.id == selectedId,
-                  title: Text(booking.serviceName),
-                  subtitle: Text(
-                    '${booking.status.label} · '
-                    '${DateFormat('d MMM · HH:mm').format(booking.slot.startTime)}',
+        return NotificationListener<ScrollNotification>(
+          onNotification: (notification) {
+            if (notification.metrics.pixels >=
+                notification.metrics.maxScrollExtent - 120) {
+              context.read<BookingsCubit>().loadMore();
+            }
+            return false;
+          },
+          child: RefreshIndicator(
+            onRefresh: () => context.read<BookingsCubit>().refresh(),
+            child: ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.xs,
+                AppSpacing.lg,
+                AppSpacing.xl,
+              ),
+              itemCount: state.items.length + (state.hasMore ? 1 : 0),
+              separatorBuilder: (_, __) =>
+                  const SizedBox(height: AppSpacing.md),
+              itemBuilder: (context, index) {
+                if (index == state.items.length) {
+                  return const Padding(
+                    padding: EdgeInsets.all(AppSpacing.lg),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                final booking = state.items[index];
+                final isSelected = booking.id == selectedId;
+                return Card(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    side: BorderSide(
+                      color: isSelected
+                          ? scheme.primary
+                          : (Theme.of(context).dividerTheme.color ??
+                              scheme.outlineVariant),
+                      width: isSelected ? 1.8 : 1,
+                    ),
                   ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    onSelect(booking.id);
-                    if (MediaQuery.sizeOf(context).width < 720) {
-                      Navigator.of(context)
-                          .pushNamed('/bookings/${booking.id}');
-                    }
-                  },
-                ),
-              );
-            },
+                  child: ListTile(
+                    selected: isSelected,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                      vertical: AppSpacing.sm,
+                    ),
+                    title: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            booking.serviceName,
+                            style: textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        StatusBadge(status: booking.status),
+                      ],
+                    ),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.xs),
+                      child: Text(
+                        '#${booking.id} · '
+                        '${DateFormat('d MMM · HH:mm').format(booking.slot.startTime)}',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => onSelect(booking.id),
+                  ),
+                );
+              },
+            ),
           ),
         );
       },
