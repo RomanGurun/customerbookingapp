@@ -86,11 +86,20 @@ class BookingDetailCubit extends Cubit<BookingDetailState> {
   void _onEvent(BookingStatusEvent event) {
     if (event.bookingId != bookingId || state.booking == null) return;
     final current = state.booking!;
+    final timeline = List<BookingStatusChange>.of(current.timeline);
+    if (timeline.isEmpty || timeline.last.status != event.status) {
+      timeline.add(BookingStatusChange(
+        status: event.status,
+        changedAt: event.updatedAt,
+        note: 'Live update',
+      ));
+    }
     emit(BookingDetailState(
       status: BookingDetailStatus.success,
       booking: current.copyWith(
         status: event.status,
         updatedAt: event.updatedAt,
+        timeline: timeline,
       ),
     ));
   }

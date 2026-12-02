@@ -98,13 +98,19 @@ class BookingsCubit extends Cubit<BookingsState> {
       unawaited(refresh());
       return;
     }
-    final updated = state.items[index].copyWith(
+    final current = state.items[index];
+    final timeline = List<BookingStatusChange>.of(current.timeline);
+    if (timeline.isEmpty || timeline.last.status != event.status) {
+      timeline.add(BookingStatusChange(
+        status: event.status,
+        changedAt: event.updatedAt,
+        note: 'Live update',
+      ));
+    }
+    final updated = current.copyWith(
       status: event.status,
       updatedAt: event.updatedAt,
-      timeline: [
-        ...state.items[index].timeline,
-        ...[],
-      ],
+      timeline: timeline,
     );
     final items = List<Booking>.of(state.items);
     items[index] = updated;
