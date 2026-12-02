@@ -20,8 +20,8 @@ final class NativeBridge: NSObject, FlutterStreamHandler, UNUserNotificationCent
   }
 
   func register(
-    messenger: NSObject<FlutterBinaryMessenger>,
-    registrar: NSObject<FlutterPluginRegistrar>
+    messenger: FlutterBinaryMessenger,
+    registrar: FlutterPluginRegistrar
   ) {
     let keychainChannel = FlutterMethodChannel(
       name: "com.serveeasy/keychain",

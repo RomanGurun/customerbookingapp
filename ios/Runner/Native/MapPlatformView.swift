@@ -4,9 +4,9 @@ import UIKit
 
 /// Registers `com.serveeasy/map` so Dart can embed a real MKMapView.
 final class MapViewFactory: NSObject, FlutterPlatformViewFactory {
-  private let messenger: NSObject<FlutterBinaryMessenger>
+  private let messenger: FlutterBinaryMessenger
 
-  init(messenger: NSObject<FlutterBinaryMessenger>) {
+  init(messenger: FlutterBinaryMessenger) {
     self.messenger = messenger
     super.init()
   }
@@ -58,7 +58,7 @@ final class MapPlatformView: NSObject, FlutterPlatformView, MKMapViewDelegate {
   init(
     frame: CGRect,
     viewId: Int64,
-    messenger: NSObject<FlutterBinaryMessenger>,
+    messenger: FlutterBinaryMessenger,
     arguments: Any?
   ) {
     channel = FlutterMethodChannel(
