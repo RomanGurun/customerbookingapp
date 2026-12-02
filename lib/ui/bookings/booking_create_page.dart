@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/errors/failure.dart';
 import '../../data/native/notification_service.dart';
 import '../../data/repository.dart';
-import '../../state/bookings/bookings_cubit.dart';
 import '../../state/connectivity/connectivity_cubit.dart';
+import '../common/app_theme.dart';
+import '../common/design_widgets.dart';
 import '../common/state_widgets.dart';
 
 class BookingCreatePage extends StatefulWidget {
@@ -33,29 +35,30 @@ class _BookingCreatePageState extends State<BookingCreatePage> {
       _submitting = true;
       _error = null;
     });
-    final cubit = context.read<BookingsCubit>();
+    final repository = context.read<Repository>();
     final notifications = context.read<NotificationService>();
-    final booking = await cubit.createBooking(
-      serviceId: widget.args['serviceId'] as String,
-      slotId: widget.args['slotId'] as String,
-      date: DateTime.parse(widget.args['date'] as String),
-      notes: _notes.text.trim(),
-    );
-    if (!mounted) return;
-    if (booking == null) {
+    try {
+      final booking = await repository.createBooking(
+        serviceId: widget.args['serviceId'] as String,
+        slotId: widget.args['slotId'] as String,
+        date: DateTime.parse(widget.args['date'] as String),
+        notes: _notes.text.trim(),
+      );
+      if (!mounted) return;
+
+      // First successful booking is a sensible moment to ask for notifications.
+      await _askForNotifications(notifications);
+      if (!mounted) return;
+      final nav = Navigator.of(context);
+      nav.pushNamedAndRemoveUntil('/home', (_) => false, arguments: 2);
+      nav.pushNamed('/bookings/${booking.id}');
+    } on Failure catch (failure) {
+      if (!mounted) return;
       setState(() {
         _submitting = false;
-        _error = cubit.state.message.isNotEmpty
-            ? cubit.state.message
-            : 'Could not create booking';
+        _error = failure.message;
       });
-      return;
     }
-
-    // First successful booking is a sensible moment to ask for notifications.
-    await _askForNotifications(notifications);
-    if (!mounted) return;
-    Navigator.of(context).pushNamedAndRemoveUntil('/home', (_) => false);
   }
 
   Future<void> _askForNotifications(NotificationService notifications) async {
@@ -80,96 +83,192 @@ class _BookingCreatePageState extends State<BookingCreatePage> {
   Widget build(BuildContext context) {
     final date = DateTime.parse(widget.args['date'] as String);
     final offline = context.watch<ConnectivityCubit>().state == false;
-    return BlocProvider<BookingsCubit>(
-      create: (context) =>
-          BookingsCubit(repository: context.read<Repository>()),
-      child: Scaffold(
-        appBar: AppBar(title: const Text('Confirm booking')),
-        body: SafeArea(
-          child: Column(
-            children: [
-              OfflineBanner(visible: offline),
-              Expanded(
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final serviceName =
+        widget.args['serviceName'] as String? ?? 'Selected service';
+    final category = widget.args['category'] as String? ?? 'General';
+    final providerName = widget.args['providerName'] as String?;
+    final price = widget.args['price'] as num?;
+    final duration = widget.args['durationMinutes'] as int?;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Confirm booking')),
+      body: SafeArea(
+        child: Column(
+          children: [
+            OfflineBanner(visible: offline),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.xl),
                 child: Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(24),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 520),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Card(
-                            child: Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SectionCard(
+                          title: 'Booking summary',
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
                                 children: [
-                                  Text(
-                                    'Service',
-                                    style:
-                                        Theme.of(context).textTheme.labelLarge,
+                                  CategoryIconBox(category: category),
+                                  const SizedBox(width: AppSpacing.md),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Service',
+                                          style:
+                                              textTheme.labelMedium?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                        Text(
+                                          serviceName,
+                                          style:
+                                              textTheme.titleMedium?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        if (providerName != null &&
+                                            providerName.isNotEmpty)
+                                          Text(
+                                            providerName,
+                                            style:
+                                                textTheme.bodySmall?.copyWith(
+                                              color: scheme.onSurfaceVariant,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
                                   ),
-                                  Text(widget.args['serviceName'] as String? ??
-                                      'Selected service'),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    'When',
-                                    style:
-                                        Theme.of(context).textTheme.labelLarge,
-                                  ),
-                                  Text(
-                                    DateFormat('EEEE d MMMM · HH:mm')
-                                        .format(date),
-                                  ),
+                                  if (price != null)
+                                    Text(
+                                      '£${price.toStringAsFixed(0)}',
+                                      style: textTheme.titleLarge?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                        color: scheme.primary,
+                                      ),
+                                    ),
                                 ],
                               ),
-                            ),
+                              const Divider(height: AppSpacing.xl),
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.calendar_today_outlined,
+                                    size: 18,
+                                    color: scheme.primary,
+                                  ),
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'When',
+                                          style:
+                                              textTheme.labelMedium?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                        Text(
+                                          DateFormat('EEEE d MMMM · HH:mm')
+                                              .format(date),
+                                          style: textTheme.bodyMedium?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (duration != null)
+                                    MetaPill(
+                                      icon: Icons.schedule_rounded,
+                                      label: '$duration min',
+                                    ),
+                                ],
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 24),
-                          TextField(
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        SectionCard(
+                          title: 'Notes for provider',
+                          child: TextField(
                             controller: _notes,
                             maxLines: 4,
                             decoration: const InputDecoration(
                               labelText: 'Notes for the provider',
+                              hintText:
+                                  'Entry instructions, parking, or notes…',
                               alignLabelWithHint: true,
                             ),
                           ),
-                          if (_error != null) ...[
-                            const SizedBox(height: 12),
-                            Text(
-                              _error!,
-                              style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error),
+                        ),
+                        if (_error != null) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          Container(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            decoration: BoxDecoration(
+                              color: scheme.errorContainer,
+                              borderRadius: BorderRadius.circular(AppRadius.md),
                             ),
-                          ],
-                          const SizedBox(height: 24),
-                          FilledButton(
-                            onPressed: _submitting || offline ? null : _confirm,
-                            child: _submitting
-                                ? const SizedBox(
-                                    height: 20,
-                                    width: 20,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2),
-                                  )
-                                : const Text('Confirm booking'),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.error_outline_rounded,
+                                  color: scheme.onErrorContainer,
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                Expanded(
+                                  child: Text(
+                                    _error!,
+                                    style: TextStyle(
+                                      color: scheme.onErrorContainer,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                          if (offline) ...[
-                            const SizedBox(height: 12),
-                            Text(
-                              'Reconnect to confirm this booking.',
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
                         ],
-                      ),
+                        const SizedBox(height: AppSpacing.xl),
+                        FilledButton(
+                          onPressed: _submitting || offline ? null : _confirm,
+                          child: _submitting
+                              ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Text('Confirm booking'),
+                        ),
+                        if (offline) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            'Reconnect to confirm this booking.',
+                            textAlign: TextAlign.center,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

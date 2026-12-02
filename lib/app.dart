@@ -11,10 +11,12 @@ import 'data/repository.dart';
 import 'data/secure_token_store.dart';
 import 'state/connectivity/connectivity_cubit.dart';
 import 'state/session/session_cubit.dart';
+import 'state/session/session_state.dart';
 import 'ui/auth/login_page.dart';
 import 'ui/auth/register_page.dart';
 import 'ui/bookings/booking_create_page.dart';
 import 'ui/bookings/booking_detail_page.dart';
+import 'ui/common/app_brand.dart';
 import 'ui/common/app_theme.dart';
 import 'ui/common/native_event_coordinator.dart';
 import 'ui/home/home_page.dart';
@@ -72,18 +74,27 @@ class ServeEasyApp extends StatelessWidget {
             )..checkSession(),
           ),
         ],
-        child: NativeEventCoordinator(
-          bridge: nativeEvents,
-          navigatorKey: _navigatorKey,
-          child: MaterialApp(
+        child: BlocListener<SessionCubit, SessionState>(
+          listenWhen: (previous, current) =>
+              previous.isAuthenticated &&
+              current.status == SessionStatus.unauthenticated,
+          listener: (context, state) {
+            _navigatorKey.currentState
+                ?.pushNamedAndRemoveUntil('/login', (_) => false);
+          },
+          child: NativeEventCoordinator(
+            bridge: nativeEvents,
             navigatorKey: _navigatorKey,
-            title: 'ServeEasy',
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.light(),
-            darkTheme: AppTheme.dark(),
-            themeMode: ThemeMode.system,
-            initialRoute: '/',
-            onGenerateRoute: _onGenerateRoute,
+            child: MaterialApp(
+              navigatorKey: _navigatorKey,
+              title: AppBrand.name,
+              debugShowCheckedModeBanner: false,
+              theme: AppTheme.light(),
+              darkTheme: AppTheme.dark(),
+              themeMode: ThemeMode.system,
+              initialRoute: '/',
+              onGenerateRoute: _onGenerateRoute,
+            ),
           ),
         ),
       ),
@@ -105,7 +116,8 @@ Route<dynamic> _onGenerateRoute(RouteSettings settings) {
       case 'register':
         page = const RegisterPage();
       case 'home':
-        page = const HomePage();
+        final tab = settings.arguments is int ? settings.arguments as int : 0;
+        page = HomePage(initialIndex: tab);
       case 'nearby':
         page = const NearbyPage();
       case 'profile':

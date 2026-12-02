@@ -1,39 +1,68 @@
 import 'package:flutter/material.dart';
 
 import '../bookings/bookings_page.dart';
+import '../common/app_brand.dart';
+import '../common/app_theme.dart';
 import '../profile/profile_page.dart';
 import '../services/nearby_page.dart';
 import '../services/service_list_page.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  const HomePage({super.key, this.initialIndex = 0});
+
+  final int initialIndex;
 
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
-  int _index = 0;
+  late int _index = widget.initialIndex.clamp(0, 3);
 
   static const _destinations = [
-    NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Services'),
-    NavigationDestination(icon: Icon(Icons.map_outlined), label: 'Nearby'),
     NavigationDestination(
-        icon: Icon(Icons.event_note_outlined), label: 'Bookings'),
-    NavigationDestination(icon: Icon(Icons.person_outline), label: 'Profile'),
+      icon: Icon(Icons.home_outlined),
+      selectedIcon: Icon(Icons.home_rounded),
+      label: 'Services',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.map_outlined),
+      selectedIcon: Icon(Icons.map_rounded),
+      label: 'Nearby',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.event_note_outlined),
+      selectedIcon: Icon(Icons.event_note_rounded),
+      label: 'Bookings',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.person_outline),
+      selectedIcon: Icon(Icons.person_rounded),
+      label: 'Profile',
+    ),
   ];
 
   static const _railDestinations = [
     NavigationRailDestination(
-        icon: Icon(Icons.home_outlined), label: Text('Services')),
+      icon: Icon(Icons.home_outlined),
+      selectedIcon: Icon(Icons.home_rounded),
+      label: Text('Services'),
+    ),
     NavigationRailDestination(
-        icon: Icon(Icons.map_outlined), label: Text('Nearby')),
+      icon: Icon(Icons.map_outlined),
+      selectedIcon: Icon(Icons.map_rounded),
+      label: Text('Nearby'),
+    ),
     NavigationRailDestination(
       icon: Icon(Icons.event_note_outlined),
+      selectedIcon: Icon(Icons.event_note_rounded),
       label: Text('Bookings'),
     ),
     NavigationRailDestination(
-        icon: Icon(Icons.person_outline), label: Text('Profile')),
+      icon: Icon(Icons.person_outline),
+      selectedIcon: Icon(Icons.person_rounded),
+      label: Text('Profile'),
+    ),
   ];
 
   Widget get _current {
@@ -56,6 +85,13 @@ class _HomePageState extends State<HomePage> {
               selectedIndex: _index,
               onDestinationSelected: (value) => setState(() => _index = value),
               labelType: NavigationRailLabelType.all,
+              leading: const Padding(
+                padding: EdgeInsets.only(
+                  top: AppSpacing.md,
+                  bottom: AppSpacing.lg,
+                ),
+                child: BrandMark(compact: true),
+              ),
               destinations: _railDestinations,
             ),
             const VerticalDivider(width: 1),

@@ -142,18 +142,22 @@ class _PlaceholderMap extends StatelessWidget {
     return Container(
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
       alignment: Alignment.center,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.map_outlined, size: 48),
-          const SizedBox(height: 8),
-          Text(title ?? 'Map preview'),
-          if (pins.isNotEmpty)
-            Text(
-              '${pins.length} provider${pins.length == 1 ? '' : 's'}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-        ],
+      padding: const EdgeInsets.all(12),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.map_outlined, size: 40),
+            const SizedBox(height: 8),
+            Text(title ?? 'Map preview'),
+            if (pins.isNotEmpty)
+              Text(
+                '${pins.length} provider${pins.length == 1 ? '' : 's'}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+          ],
+        ),
       ),
     );
   }
