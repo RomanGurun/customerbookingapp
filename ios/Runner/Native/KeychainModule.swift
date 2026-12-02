@@ -1,0 +1,125 @@
+import Foundation
+import Flutter
+import Security
+
+/// JWT storage in the iOS Keychain. The Flutter side never receives a file path
+/// or writes the token to Hive/SharedPreferences.
+final class KeychainModule {
+  private enum ErrorCode {
+    static let save = NativeModuleError(
+      code: "KEYCHAIN_ERROR",
+      message: "Could not save the token to the Keychain"
+    )
+    static let read = NativeModuleError(
+      code: "KEYCHAIN_ERROR",
+      message: "Could not read the token from the Keychain"
+    )
+    static let delete = NativeModuleError(
+      code: "KEYCHAIN_ERROR",
+      message: "Could not delete the token from the Keychain"
+    )
+  }
+
+  private let service = "com.serveeasy.jwt"
+  private let account = "customer"
+
+  private var baseQuery: [String: Any] {
+    [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: service,
+      kSecAttrAccount as String: account,
+    ]
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "saveToken":
+      guard
+        let arguments = call.arguments as? [String: Any],
+        let token = arguments["token"] as? String,
+        !token.isEmpty
+      else {
+        result(FlutterError(
+          code: "KEYCHAIN_ERROR",
+          message: "A non-empty token is required",
+          details: nil
+        ))
+        return
+      }
+      do {
+        try save(token)
+        result(nil)
+      } catch {
+        result(error.asFlutterError)
+      }
+
+    case "readToken":
+      do {
+        result(try read())
+      } catch {
+        result(error.asFlutterError)
+      }
+
+    case "deleteToken":
+      do {
+        try delete()
+        result(nil)
+      } catch {
+        result(error.asFlutterError)
+      }
+
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func save(_ token: String) throws {
+    guard let data = token.data(using: .utf8) else {
+      throw ErrorCode.save
+    }
+    let attributes: [String: Any] = [
+      kSecValueData as String: data,
+      kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+    ]
+    var query = baseQuery
+    query.merge(attributes) { _, new in new }
+
+    let addStatus = SecItemAdd(query as CFDictionary, nil)
+    if addStatus == errSecDuplicateItem {
+      let updateStatus = SecItemUpdate(
+        baseQuery as CFDictionary,
+        attributes as CFDictionary
+      )
+      guard updateStatus == errSecSuccess else { throw ErrorCode.save }
+      return
+    }
+    guard addStatus == errSecSuccess else { throw ErrorCode.save }
+  }
+
+  private func read() throws -> String? {
+    var query = baseQuery
+    query[kSecReturnData as String] = true
+    query[kSecMatchLimit as String] = kSecMatchLimitOne
+
+    var item: AnyObject?
+    let status = SecItemCopyMatching(query as CFDictionary, &item)
+    if status == errSecItemNotFound {
+      return nil
+    }
+    guard
+      status == errSecSuccess,
+      let data = item as? Data,
+      let token = String(data: data, encoding: .utf8)
+    else {
+      throw ErrorCode.read
+    }
+    return token
+  }
+
+  private func delete() throws {
+    let status = SecItemDelete(baseQuery as CFDictionary)
+    guard status == errSecSuccess || status == errSecItemNotFound else {
+      throw ErrorCode.delete
+    }
+  }
+}
