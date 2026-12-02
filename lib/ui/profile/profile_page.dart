@@ -15,10 +15,10 @@ class ProfilePage extends StatelessWidget {
         builder: (context, state) {
           final user = state.user;
           return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Padding(
-                padding: const EdgeInsets.all(24),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -45,7 +45,15 @@ class ProfilePage extends StatelessWidget {
                     ),
                     const SizedBox(height: 32),
                     FilledButton.tonal(
-                      onPressed: () => context.read<SessionCubit>().logout(),
+                      onPressed: () async {
+                        await context.read<SessionCubit>().logout();
+                        if (context.mounted) {
+                          Navigator.of(context).pushNamedAndRemoveUntil(
+                            '/login',
+                            (_) => false,
+                          );
+                        }
+                      },
                       child: const Text('Sign out'),
                     ),
                   ],

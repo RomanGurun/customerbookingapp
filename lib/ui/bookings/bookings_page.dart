@@ -93,23 +93,29 @@ class _FilterTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 48,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: _tabs.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final value = _tabs[index];
-          final label =
-              value == 'ALL' ? 'All' : value.replaceAll('_', ' ').toLowerCase();
-          return FilterChip(
-            label: Text(label[0].toUpperCase() + label.substring(1)),
-            selected: selected == value,
-            onSelected: (_) => context.read<BookingsCubit>().setFilter(value),
-          );
-        },
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          for (var index = 0; index < _tabs.length; index++) ...[
+            if (index > 0) const SizedBox(width: 8),
+            Builder(
+              builder: (context) {
+                final value = _tabs[index];
+                final label = value == 'ALL'
+                    ? 'All'
+                    : value.replaceAll('_', ' ').toLowerCase();
+                return FilterChip(
+                  label: Text(label[0].toUpperCase() + label.substring(1)),
+                  selected: selected == value,
+                  onSelected: (_) =>
+                      context.read<BookingsCubit>().setFilter(value),
+                );
+              },
+            ),
+          ],
+        ],
       ),
     );
   }
