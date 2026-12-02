@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/format/currency.dart';
 import '../../data/models/slot.dart';
 import '../../data/repository.dart';
 import '../../state/connectivity/connectivity_cubit.dart';
@@ -112,7 +113,7 @@ class ServiceDetailView extends StatelessWidget {
                                     ),
                                     const SizedBox(width: AppSpacing.sm),
                                     Text(
-                                      '£${service.price.toStringAsFixed(0)}',
+                                      AppCurrency.formatNpr(service.price),
                                       style: textTheme.headlineSmall?.copyWith(
                                         fontWeight: FontWeight.w800,
                                         color: scheme.primary,

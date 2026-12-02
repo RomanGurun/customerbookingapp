@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/format/currency.dart';
 import '../../data/models/service_model.dart';
 import '../../data/native/location_service.dart';
 import '../../data/repository.dart';
@@ -101,12 +103,21 @@ class _NearbyPageState extends State<NearbyPage> {
                     return const EmptyView(title: 'No providers nearby');
                   }
 
-                  final focus = _liveCoords ??
-                      data.coords ??
-                      (
-                        lat: data.services.first.providerLat,
-                        lng: data.services.first.providerLng,
-                      );
+                  final rawCoords = _liveCoords ?? data.coords;
+                  final nearestKm = rawCoords == null
+                      ? null
+                      : data.services
+                          .map((s) => _distanceKm(
+                                rawCoords.lat,
+                                rawCoords.lng,
+                                s.providerLat,
+                                s.providerLng,
+                              ))
+                          .reduce(math.min);
+                  final inServiceRegion =
+                      nearestKm != null && nearestKm <= 100.0;
+                  final regionalUser = inServiceRegion ? rawCoords : null;
+                  final focus = regionalUser ?? LocationService.fallback;
                   final pins = data.services
                       .map(
                         (service) => NativeMapPin(
@@ -140,7 +151,8 @@ class _NearbyPageState extends State<NearbyPage> {
                                 child: Row(
                                   children: [
                                     Icon(
-                                      _liveCoords != null
+                                      regionalUser != null &&
+                                              _liveCoords != null
                                           ? Icons.my_location_rounded
                                           : Icons.location_on_outlined,
                                       size: 16,
@@ -149,9 +161,10 @@ class _NearbyPageState extends State<NearbyPage> {
                                     const SizedBox(width: AppSpacing.sm),
                                     Expanded(
                                       child: Text(
-                                        _liveCoords != null
+                                        regionalUser != null &&
+                                                _liveCoords != null
                                             ? 'Live GPS active · Tap a pin to open'
-                                            : 'Showing nearby providers · Tap a pin',
+                                            : 'Kathmandu Valley providers · Tap a pin',
                                         style: textTheme.bodySmall?.copyWith(
                                           color: scheme.onSurfaceVariant,
                                           fontWeight: FontWeight.w600,
@@ -164,14 +177,14 @@ class _NearbyPageState extends State<NearbyPage> {
                               NativeMapView(
                                 lat: focus.lat,
                                 lng: focus.lng,
-                                userLat: _liveCoords?.lat ?? data.coords?.lat,
-                                userLng: _liveCoords?.lng ?? data.coords?.lng,
+                                userLat: regionalUser?.lat,
+                                userLng: regionalUser?.lng,
                                 pins: pins,
                                 height: MediaQuery.sizeOf(context).width >= 700
                                     ? 300
                                     : 220,
-                                title: _liveCoords == null
-                                    ? 'Nearby providers'
+                                title: regionalUser == null
+                                    ? 'Kathmandu Valley providers'
                                     : 'Your location',
                                 onPinTap: _openService,
                               ),
@@ -192,6 +205,17 @@ class _NearbyPageState extends State<NearbyPage> {
                               const SizedBox(height: AppSpacing.md),
                           itemBuilder: (context, index) {
                             final service = data.services[index];
+                            final km = regionalUser == null
+                                ? null
+                                : _distanceKm(
+                                    regionalUser.lat,
+                                    regionalUser.lng,
+                                    service.providerLat,
+                                    service.providerLng,
+                                  );
+                            final distancePart = km == null
+                                ? ''
+                                : '${km.toStringAsFixed(1)} km · ';
                             return Card(
                               child: ListTile(
                                 contentPadding: const EdgeInsets.symmetric(
@@ -208,8 +232,8 @@ class _NearbyPageState extends State<NearbyPage> {
                                 ),
                                 subtitle: Text(
                                   '${service.name} · '
-                                  '£${service.price.toStringAsFixed(0)} · '
-                                  '★ ${service.rating.toStringAsFixed(1)}',
+                                  '${AppCurrency.formatNpr(service.price)} · '
+                                  '$distancePart★ ${service.rating.toStringAsFixed(1)}',
                                 ),
                                 trailing: const Icon(Icons.chevron_right),
                                 onTap: () => _openService(service.id),
@@ -235,4 +259,16 @@ class _NearbyData {
 
   final Coordinates? coords;
   final List<ServiceModel> services;
+}
+
+double _distanceKm(double lat1, double lng1, double lat2, double lng2) {
+  const earthRadiusKm = 6371.0;
+  final dLat = (lat2 - lat1) * math.pi / 180.0;
+  final dLng = (lng2 - lng1) * math.pi / 180.0;
+  final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+      math.cos(lat1 * math.pi / 180.0) *
+          math.cos(lat2 * math.pi / 180.0) *
+          math.sin(dLng / 2) *
+          math.sin(dLng / 2);
+  return 2 * earthRadiusKm * math.atan2(math.sqrt(a), math.sqrt(1 - a));
 }

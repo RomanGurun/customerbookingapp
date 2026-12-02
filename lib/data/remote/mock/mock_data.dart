@@ -10,13 +10,77 @@ DateTime _at(int dayOffset, int hour) {
 List<Map<String, dynamic>> buildMockServices() {
   return [
     _service(
-        's1', 'Deep cleaning', 'Cleaning', 180, 120, 51.5072, -0.1276, 4.8),
-    _service('s2', 'AC repair', 'Repair', 240, 90, 51.5120, -0.1210, 4.6),
-    _service('s3', 'Hair styling', 'Beauty', 95, 60, 51.4990, -0.1300, 4.9),
-    _service('s4', 'Laptop setup', 'Tech', 150, 75, 51.5200, -0.1100, 4.5),
+      's1',
+      'Deep cleaning',
+      'Cleaning',
+      2500,
+      120,
+      'Kathmandu Clean Co.',
+      'Durbar Marg, Kathmandu',
+      27.7125,
+      85.3258,
+      4.8,
+    ),
     _service(
-        's5', 'Grocery delivery', 'Delivery', 40, 45, 51.4930, -0.1400, 4.4),
-    _service('s6', 'Math tutoring', 'Tutoring', 120, 60, 51.5300, -0.1000, 4.7),
+      's2',
+      'AC repair',
+      'Repair',
+      3200,
+      90,
+      'PatanCool Technical',
+      'Jhamsikhel, Lalitpur',
+      27.6805,
+      85.3090,
+      4.6,
+    ),
+    _service(
+      's3',
+      'Hair styling',
+      'Beauty',
+      900,
+      60,
+      'Thamel Style Studio',
+      'Thamel, Kathmandu',
+      27.7154,
+      85.3123,
+      4.9,
+    ),
+    _service(
+      's4',
+      'Laptop setup',
+      'Tech',
+      1800,
+      75,
+      'Putalisadak IT Hub',
+      'Putalisadak, Kathmandu',
+      27.7031,
+      85.3228,
+      4.5,
+    ),
+    _service(
+      's5',
+      'Grocery delivery',
+      'Delivery',
+      350,
+      45,
+      'Boudha Express Mart',
+      'Boudha, Kathmandu',
+      27.7215,
+      85.3620,
+      4.4,
+    ),
+    _service(
+      's6',
+      'Math tutoring',
+      'Tutoring',
+      1200,
+      60,
+      'Kumaripati Mentors',
+      'Kumaripati, Lalitpur',
+      27.6683,
+      85.3206,
+      4.7,
+    ),
   ];
 }
 
@@ -26,6 +90,8 @@ Map<String, dynamic> _service(
   String category,
   double price,
   int minutes,
+  String providerName,
+  String area,
   double lat,
   double lng,
   double rating,
@@ -33,22 +99,24 @@ Map<String, dynamic> _service(
   return {
     'id': id,
     'name': name,
-    'description': '$name provided by a verified ServeEasy partner.',
+    'description':
+        '$name across Kathmandu Valley ($area) by a verified ServeEasy partner.',
     'category': category,
     'price': price,
     'duration_minutes': minutes,
     'active': true,
-    'provider_name': '$name Provider',
+    'provider_name': providerName,
     'provider_location': {'lat': lat, 'lng': lng},
     'rating': rating,
   };
 }
 
 List<Map<String, dynamic>> buildMockSlots() {
+  const hours = [9, 10, 11, 14, 17, 19];
   final slots = <Map<String, dynamic>>[];
   for (var service = 1; service <= 6; service++) {
     for (var day = 0; day < 3; day++) {
-      for (var hour = 9; hour < 12; hour++) {
+      for (final hour in hours) {
         final start = _at(day, hour);
         slots.add({
           'id': 'slot-$service-$day-$hour',
@@ -72,10 +140,46 @@ List<Map<String, dynamic>> buildMockSlots() {
 
 List<Map<String, dynamic>> buildMockBookings({String customerName = 'You'}) {
   return [
-    _booking('b1', 's1', 'Deep cleaning', customerName, 'PENDING', 1, 10),
-    _booking('b2', 's2', 'AC repair', customerName, 'CONFIRMED', 2, 11),
-    _booking('b3', 's4', 'Laptop setup', customerName, 'IN_PROGRESS', 0, 9),
-    _booking('b4', 's3', 'Hair styling', customerName, 'COMPLETED', -1, 14),
+    _booking(
+      'b1',
+      's1',
+      'Deep cleaning',
+      customerName,
+      'PENDING',
+      1,
+      10,
+      'Lazimpat, Ward 2, Kathmandu',
+    ),
+    _booking(
+      'b2',
+      's2',
+      'AC repair',
+      customerName,
+      'CONFIRMED',
+      2,
+      11,
+      'Jhamsikhel, Ward 3, Lalitpur',
+    ),
+    _booking(
+      'b3',
+      's4',
+      'Laptop setup',
+      customerName,
+      'IN_PROGRESS',
+      0,
+      14,
+      'New Baneshwor, Ward 10, Kathmandu',
+    ),
+    _booking(
+      'b4',
+      's3',
+      'Hair styling',
+      customerName,
+      'COMPLETED',
+      -1,
+      14,
+      'Thamel, Ward 26, Kathmandu',
+    ),
     _booking(
       'b5',
       's5',
@@ -84,6 +188,7 @@ List<Map<String, dynamic>> buildMockBookings({String customerName = 'You'}) {
       'CANCELLED',
       -2,
       16,
+      'Boudha, Ward 6, Kathmandu',
     ),
   ];
 }
@@ -96,6 +201,7 @@ Map<String, dynamic> _booking(
   String status,
   int dayOffset,
   int hour,
+  String address,
 ) {
   final start = _at(dayOffset, hour);
   final created = start.subtract(const Duration(days: 2));
@@ -142,8 +248,8 @@ Map<String, dynamic> _booking(
       'available': true,
     },
     'status': status,
-    'notes': 'Please arrive 10 minutes early.',
-    'address': '12 Baker Street, London',
+    'notes': 'Call when reaching the main gate.',
+    'address': address,
     'created_at': created.toIso8601String(),
     'updated_at': timeline.last['changed_at'],
     'timeline': timeline,

@@ -312,13 +312,19 @@ class FilterPillDropdown<T> extends StatelessWidget {
             Icon(icon, size: 16, color: scheme.onSurfaceVariant),
             const SizedBox(width: 6),
           ],
-          DropdownButtonHideUnderline(
-            child: DropdownButton<T>(
-              value: value,
-              isDense: true,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              items: items,
-              onChanged: onChanged,
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<T>(
+                  value: value,
+                  isDense: true,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  items: items,
+                  onChanged: onChanged,
+                ),
+              ),
             ),
           ),
         ],

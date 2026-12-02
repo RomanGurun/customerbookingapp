@@ -124,4 +124,18 @@ void main() {
       ])),
     );
   });
+
+  test('created booking saves custom service address', () async {
+    final slots = await repository.getSlots('s1', DateTime.now());
+    final openSlot = slots.firstWhere((slot) => slot.available);
+    final created = await repository.createBooking(
+      serviceId: 's1',
+      date: openSlot.startTime,
+      slotId: openSlot.id,
+      notes: 'Ring bell',
+      address: 'Patan Dhoka, Lalitpur',
+    );
+
+    expect(created.address, 'Patan Dhoka, Lalitpur');
+  });
 }

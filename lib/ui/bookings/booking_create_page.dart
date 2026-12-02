@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/errors/failure.dart';
+import '../../core/format/currency.dart';
 import '../../data/native/notification_service.dart';
 import '../../data/repository.dart';
 import '../../state/connectivity/connectivity_cubit.dart';
@@ -22,17 +23,25 @@ class BookingCreatePage extends StatefulWidget {
 }
 
 class _BookingCreatePageState extends State<BookingCreatePage> {
+  final _address = TextEditingController(text: 'Lazimpat, Ward 2, Kathmandu');
   final _notes = TextEditingController();
   bool _submitting = false;
   String? _error;
 
   @override
   void dispose() {
+    _address.dispose();
     _notes.dispose();
     super.dispose();
   }
 
   Future<void> _confirm() async {
+    final address = _address.text.trim();
+    if (address.isEmpty) {
+      setState(() => _error = 'Please enter a service address.');
+      return;
+    }
+
     setState(() {
       _submitting = true;
       _error = null;
@@ -45,6 +54,7 @@ class _BookingCreatePageState extends State<BookingCreatePage> {
         slotId: widget.args['slotId'] as String,
         date: DateTime.parse(widget.args['date'] as String),
         notes: _notes.text.trim(),
+        address: address,
       );
       if (!mounted) return;
 
@@ -86,7 +96,7 @@ class _BookingCreatePageState extends State<BookingCreatePage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: const Text(
-          'Booking confirmed. Notifications are off — enable them in Settings '
+          'Booking submitted. Notifications are off — enable them in Settings '
           'to get live status updates.',
         ),
         action: SnackBarAction(
@@ -168,7 +178,7 @@ class _BookingCreatePageState extends State<BookingCreatePage> {
                                   ),
                                   if (price != null)
                                     Text(
-                                      '£${price.toStringAsFixed(0)}',
+                                      AppCurrency.formatNpr(price),
                                       style: textTheme.titleLarge?.copyWith(
                                         fontWeight: FontWeight.w800,
                                         color: scheme.primary,
@@ -215,6 +225,19 @@ class _BookingCreatePageState extends State<BookingCreatePage> {
                                 ],
                               ),
                             ],
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        SectionCard(
+                          title: 'Service address',
+                          child: TextField(
+                            controller: _address,
+                            textInputAction: TextInputAction.next,
+                            decoration: const InputDecoration(
+                              labelText: 'Service address',
+                              hintText: 'e.g. Lazimpat, Ward 2, Kathmandu',
+                              prefixIcon: Icon(Icons.location_on_outlined),
+                            ),
                           ),
                         ),
                         const SizedBox(height: AppSpacing.lg),

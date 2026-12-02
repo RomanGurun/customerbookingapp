@@ -119,13 +119,24 @@ void main() {
     );
     await tester.pump();
 
-    await tester.enterText(find.byType(TextField), 'Call on arrival');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Service address'),
+      'Jhamsikhel, Ward 3, Lalitpur',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Notes for the provider'),
+      'Call on arrival',
+    );
+    await tester.ensureVisible(
+      find.widgetWithText(FilledButton, 'Confirm booking'),
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Confirm booking'));
     await tester.pumpAndSettle();
 
     final bookings = await tester.runAsync(() => repository.getBookings());
     expect(bookings!.items.length, 6);
     expect(bookings.items.first.notes, 'Call on arrival');
+    expect(bookings.items.first.address, 'Jhamsikhel, Ward 3, Lalitpur');
     expect(pushedRoutes, ['/home', '/bookings/${bookings.items.first.id}']);
   });
 
@@ -164,6 +175,9 @@ void main() {
     );
     await tester.pump();
 
+    await tester.ensureVisible(
+      find.widgetWithText(FilledButton, 'Confirm booking'),
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Confirm booking'));
     await tester.pumpAndSettle();
 
@@ -228,6 +242,9 @@ void main() {
     );
     await tester.pump();
 
+    await tester.ensureVisible(
+      find.widgetWithText(FilledButton, 'Confirm booking'),
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Confirm booking'));
     await tester.pumpAndSettle();
 
@@ -240,5 +257,52 @@ void main() {
     expect(args['title'], 'Booking submitted');
     expect(args['delay_seconds'], 1);
     expect(args['deep_link'], startsWith('serveeasy://bookings/b'));
+  });
+
+  testWidgets('empty service address shows validation error', (tester) async {
+    final realtime = MockRealtimeClient();
+    addTearDown(realtime.dispose);
+    final repository = MockRepository(
+      tokenStore: SecureTokenStore(enablePlatform: false),
+      realtime: realtime,
+      latency: Duration.zero,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<Repository>.value(value: repository),
+            RepositoryProvider<NotificationService>.value(
+              value: NotificationService(enablePlatform: false),
+            ),
+          ],
+          child: BlocProvider<ConnectivityCubit>(
+            create: (_) => _OnlineCubit(),
+            child: BookingCreatePage(
+              args: {
+                'serviceId': 's1',
+                'serviceName': 'Deep cleaning',
+                'slotId': 'slot-1-0-10',
+                'date': DateTime.now().toIso8601String(),
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Service address'),
+      '   ',
+    );
+    await tester.ensureVisible(
+      find.widgetWithText(FilledButton, 'Confirm booking'),
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Confirm booking'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Please enter a service address.'), findsOneWidget);
   });
 }

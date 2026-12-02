@@ -38,6 +38,7 @@ abstract class Repository {
     required DateTime date,
     required String slotId,
     required String notes,
+    String? address,
   });
 
   Future<Paged<Booking>> getBookings({String? status, int page = 1});

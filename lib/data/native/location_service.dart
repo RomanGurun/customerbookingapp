@@ -29,7 +29,7 @@ class LocationService {
   final EventChannel _updatesChannel;
   final bool _enablePlatform;
 
-  static const Coordinates fallback = (lat: 51.5072, lng: -0.1276);
+  static const Coordinates fallback = (lat: 27.7172, lng: 85.3240);
 
   Future<Coordinates?> current() async {
     if (!_enablePlatform) return fallback;

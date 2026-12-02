@@ -166,6 +166,7 @@ class ApiRepository implements Repository {
     required DateTime date,
     required String slotId,
     required String notes,
+    String? address,
   }) async {
     final json = await api.post(
       ApiEndpoints.bookings,
@@ -174,6 +175,8 @@ class ApiRepository implements Repository {
         'date': date.toIso8601String(),
         'slot_id': slotId,
         'notes': notes,
+        if (address != null && address.trim().isNotEmpty)
+          'address': address.trim(),
       },
     );
     return Booking.fromJson(mapOf(json));

@@ -28,18 +28,18 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: NativeMapView(
-            lat: 51.5072,
-            lng: -0.1276,
-            userLat: 51.5072,
-            userLng: -0.1276,
+            lat: 27.7172,
+            lng: 85.3240,
+            userLat: 27.7172,
+            userLng: 85.3240,
             tileProvider: _MemoryTileProvider(),
             pins: const [
               NativeMapPin(
                 id: 's1',
-                name: 'Deep cleaning Provider',
+                name: 'Kathmandu Clean Co.',
                 subtitle: 'Deep cleaning',
-                lat: 51.5072,
-                lng: -0.1276,
+                lat: 27.7125,
+                lng: 85.3258,
               ),
             ],
             onPinTap: (id) => tappedId = id,
@@ -55,10 +55,10 @@ void main() {
     await tester.tap(find.byIcon(Icons.location_pin));
     await tester.pumpAndSettle();
 
-    expect(find.text('Deep cleaning Provider'), findsOneWidget);
+    expect(find.text('Kathmandu Clean Co.'), findsOneWidget);
     expect(find.text('Deep cleaning'), findsOneWidget);
 
-    await tester.tap(find.text('Deep cleaning Provider'));
+    await tester.tap(find.text('Kathmandu Clean Co.'));
     await tester.pumpAndSettle();
 
     expect(tappedId, 's1');

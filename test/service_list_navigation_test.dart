@@ -93,7 +93,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(ServiceDetailView),
-        matching: find.text('Deep cleaning Provider'),
+        matching: find.text('Kathmandu Clean Co.'),
       ),
       findsWidgets,
     );
@@ -103,14 +103,14 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(ServiceDetailView),
-        matching: find.text('AC repair Provider'),
+        matching: find.text('PatanCool Technical'),
       ),
       findsWidgets,
     );
     expect(
       find.descendant(
         of: find.byType(ServiceDetailView),
-        matching: find.text('Deep cleaning Provider'),
+        matching: find.text('Kathmandu Clean Co.'),
       ),
       findsNothing,
     );
@@ -144,7 +144,7 @@ void main() {
 
     await tester.tap(find.text('Any price'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Under £100').last);
+    await tester.tap(find.text('Under Rs. 1,000').last);
     await tester.pumpAndSettle();
 
     expect(find.text('Hair styling'), findsOneWidget);

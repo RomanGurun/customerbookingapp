@@ -243,6 +243,7 @@ class MockRepository implements Repository {
     required DateTime date,
     required String slotId,
     required String notes,
+    String? address,
   }) async {
     if (slotId == 'taken') {
       return _fail(const ConflictFailure('This slot was just taken'));
@@ -259,6 +260,9 @@ class MockRepository implements Repository {
     slot['available'] = false;
     final service = await getService(serviceId);
     final nowIso = DateTime.now().toIso8601String();
+    final resolvedAddress = (address != null && address.trim().isNotEmpty)
+        ? address.trim()
+        : 'Lazimpat, Ward 2, Kathmandu';
     final json = <String, dynamic>{
       'id': 'b${_nextBookingNumber++}',
       'service_id': serviceId,
@@ -268,7 +272,7 @@ class MockRepository implements Repository {
       'slot': slot,
       'status': 'PENDING',
       'notes': notes,
-      'address': '12 Baker Street, London',
+      'address': resolvedAddress,
       'created_at': nowIso,
       'updated_at': nowIso,
       'timeline': [

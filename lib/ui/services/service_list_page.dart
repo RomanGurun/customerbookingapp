@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/format/currency.dart';
 import '../../data/native/location_service.dart';
 import '../../data/repository.dart';
 import '../../state/connectivity/connectivity_cubit.dart';
@@ -15,9 +16,9 @@ import 'service_detail_page.dart';
 
 enum _PriceBucket {
   any('Any price', null, null),
-  under100('Under £100', null, 99.99),
-  mid('£100–£180', 100, 180),
-  over180('Over £180', 180.01, null);
+  under1000('Under Rs. 1,000', null, 999.99),
+  mid('Rs. 1,000–2,500', 1000, 2500),
+  over2500('Over Rs. 2,500', 2500.01, null);
 
   const _PriceBucket(this.label, this.min, this.max);
   final String label;
@@ -301,7 +302,7 @@ class _ServiceList extends StatelessWidget {
                                     ),
                                     const SizedBox(width: AppSpacing.sm),
                                     Text(
-                                      '£${service.price.toStringAsFixed(0)}',
+                                      AppCurrency.formatNpr(service.price),
                                       style: textTheme.titleMedium?.copyWith(
                                         fontWeight: FontWeight.w800,
                                         color: scheme.primary,

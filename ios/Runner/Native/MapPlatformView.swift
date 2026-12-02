@@ -112,8 +112,8 @@ final class MapPlatformView: NSObject, FlutterPlatformView, MKMapViewDelegate {
     guard let payload = arguments as? [String: Any] else { return }
 
     let fallback = CLLocationCoordinate2D(
-      latitude: Self.double(payload["lat"]) ?? 51.5072,
-      longitude: Self.double(payload["lng"]) ?? -0.1276
+      latitude: Self.double(payload["lat"]) ?? 27.7172,
+      longitude: Self.double(payload["lng"]) ?? 85.3240
     )
 
     var annotations: [MKAnnotation] = []

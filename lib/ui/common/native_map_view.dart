@@ -209,7 +209,7 @@ class _AndroidInteractiveMapState extends State<_AndroidInteractiveMap> {
       try {
         _controller.move(
           LatLng(widget.lat, widget.lng),
-          _effectivePins.length > 1 ? 12.2 : 14.5,
+          _effectivePins.length > 1 ? 12.0 : 14.5,
         );
       } on Object catch (_) {
         // Controller may not be attached yet before the first frame.
@@ -240,7 +240,7 @@ class _AndroidInteractiveMapState extends State<_AndroidInteractiveMap> {
     try {
       _controller.move(
         LatLng(widget.lat, widget.lng),
-        _effectivePins.length > 1 ? 12.2 : 14.5,
+        _effectivePins.length > 1 ? 12.0 : 14.5,
       );
     } on Object catch (_) {
       // Ignore before initial layout.
@@ -262,7 +262,7 @@ class _AndroidInteractiveMapState extends State<_AndroidInteractiveMap> {
           mapController: _controller,
           options: MapOptions(
             initialCenter: LatLng(widget.lat, widget.lng),
-            initialZoom: pins.length > 1 ? 12.2 : 14.5,
+            initialZoom: pins.length > 1 ? 12.0 : 14.5,
             minZoom: 3,
             maxZoom: 18,
             backgroundColor: scheme.surfaceContainerHighest,
