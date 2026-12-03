@@ -66,3 +66,6 @@ DerivedData/
 *.dSYM
 .fvm/
 *.orig
+
+# Personal notes
+interviewr.md

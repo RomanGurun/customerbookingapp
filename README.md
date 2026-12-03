@@ -1,12 +1,10 @@
 # ServeEasy
 
-ServeEasy is a customer booking app for home services. Customers can browse and
-filter providers, check availability, book a slot, follow a booking's status in
-real time, and keep working when the network drops. The Flutter UI is backed by
-native Swift modules for Keychain, Core Location, MapKit, and APNs.
+ServeEasy is a customer booking app for home services localized to **Kathmandu Valley, Nepal** (`Rs.` / NPR pricing). Customers can browse and filter providers, check availability, confirm bookings with a service address, follow a booking's status in real time with automatic OS notifications, and keep working when the network drops. The Flutter UI is backed by native **Swift** modules on iOS (Keychain, Core Location, MapKit, `UNUserNotificationCenter`/APNs) and native **Kotlin** bridges plus interactive OpenStreetMap (`flutter_map`) on Android.
 
-The app runs without a backend. A built-in mock repository and mock WebSocket
-cover the full journey so the project can be reviewed offline.
+The app runs without a backend. A built-in mock repository and mock WebSocket cover the full journey so the project can be reviewed offline.
+
+> **For interviewers & reviewers:** Start with [`INTERVIEWER_GUIDE.md`](INTERVIEWER_GUIDE.md) for a structured walkthrough of the customer flow, architecture, iOS/Android native bridges, notification/deep-link setup, test suite, and trade-offs.
 
 ## Features
 
@@ -36,15 +34,14 @@ cover the full journey so the project can be reviewed offline.
 | HTTP | Dio with an auth interceptor |
 | Realtime | `web_socket_channel` with reconnect backoff |
 | Cache | Hive |
-| Native | Swift: Keychain, Core Location, MapKit, APNs, Method/Event channels, `UiKitView` |
+| Maps | MapKit `UiKitView` (iOS) / `flutter_map` + OpenStreetMap (Android) |
+| Native | Swift (Keychain, Core Location, MapKit, UserNotifications/APNs) & Kotlin (AndroidKeyStore, LocationManager, NotificationCompat, Intent deep links) |
 
 ## Requirements
 
 - Flutter 3.41.9 (stable) with Dart 3. The CI workflow pins this version.
-- Xcode 16 or newer with an iOS 13+ simulator runtime.
-- CocoaPods.
-- macOS for the iOS targets. The Dart layer also runs on Android and desktop
-  with memory-only fallbacks for the native modules.
+- **iOS**: macOS, Xcode 16+, CocoaPods, and an iOS 13+ simulator runtime.
+- **Android**: Android SDK / emulator or physical device. Desktop and web targets run with in-memory fallbacks for the native modules.
 
 ## Run it
 
@@ -97,25 +94,22 @@ same value. Headers, endpoints, and the expected payloads are defined in
 `lib/core/network`, `lib/data/remote/api_repository.dart`, and
 `lib/data/models`.
 
-## Native iOS modules
+## Native modules (iOS & Android)
 
 | Channel | Type | Purpose |
 | --- | --- | --- |
-| `com.serveeasy/keychain` | MethodChannel | Save, read, and delete the JWT. The token never enters Hive. |
+| `com.serveeasy/keychain` | MethodChannel | Save, read, and delete the JWT (Swift Keychain on iOS; KeyStore AES-GCM on Android). The token never enters Hive. |
 | `com.serveeasy/location` | MethodChannel | One-shot location fix for distance sorting. |
 | `com.serveeasy/location_updates` | EventChannel | Continuous fixes while the nearby map is visible. |
-| `com.serveeasy/map` | `UiKitView` | Multi-pin MapKit view with tap selection. |
-| `com.serveeasy/notifications` | MethodChannel | Permission request, status, and Settings shortcut. |
-| `com.serveeasy/events` | EventChannel | Push token, push received/opened, and deep-link events. |
+| `com.serveeasy/map` | `UiKitView` / `FlutterMap` | Multi-pin MapKit view on iOS; interactive OSM `flutter_map` on Android. |
+| `com.serveeasy/notifications` | MethodChannel | Permission request, status, local OS alerts (`showNotification`), and Settings shortcut. |
+| `com.serveeasy/events` | EventChannel | Push token, push received/opened, and `serveeasy://` deep-link events. |
 
-Deep links are also delivered from a cold start. Events that arrive before
-Flutter subscribes are queued on the native side and flushed when the event
-channel opens.
+Deep links are also delivered from a cold start. Events that arrive before Flutter subscribes are queued on the native side and flushed when the event channel opens.
 
-Notification permission is requested after the first successful booking, so
-the prompt appears with context instead of at launch.
+Notification permission is requested after the first successful booking, so the prompt appears with context instead of at launch. On booking creation or in-app mock WebSocket updates, `showNotification` fires real OS banners automatically on both iOS and Android without requiring Terminal push commands.
 
-### Push and deep-link checks
+### Push and deep-link checks (iOS Simulator CLI)
 
 With the app installed on a booted simulator:
 
@@ -138,7 +132,7 @@ the URL scheme is `serveeasy`.
 
 ```text
 lib/
-  core/        config, Dio client, interceptors, connectivity, errors, logging
+  core/        config, Dio client, interceptors, connectivity, NPR currency, errors, logging
   data/        models, repository contract, mock/real repositories, Hive cache,
                secure token store, realtime client, native channel wrappers
   domain/      booking status transition rules
@@ -146,7 +140,9 @@ lib/
   ui/          auth, home, services, bookings, profile, shared widgets
 ios/Runner/
   Native/      KeychainModule, LocationModule, MapPlatformView, NativeBridge
-  RunnerTests/ XCTest coverage for the Keychain module and error mapping
+  RunnerTests/ XCTest coverage for Keychain, Location, notifications, and deep links
+android/app/
+  src/main/    MainActivity.kt (KeyStore AES-GCM, LocationManager, NotificationCompat, deep links)
 ```
 
 The UI talks to the `Repository` interface only. `RepositoryFactory` picks
@@ -157,7 +153,7 @@ widgets render those states consistently.
 Offline behaviour is layered: Hive holds the last service and booking lists,
 `ApiRepository` falls back to cached data on network failures, and the
 connectivity cubit drives the banners and disabled actions. The JWT is the
-exception to local caching and lives only in the Keychain.
+exception to local caching and lives only in the iOS Keychain / Android KeyStore.
 
 More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -204,17 +200,15 @@ Screenshots and videos are attached to each workflow run as
 [Actions tab](https://github.com/RomanGurun/customerbookingapp/actions/workflows/ios-verify.yml)
 and download the artifact from a run to inspect them.
 
-## Demo
+## Documentation
 
-A 3-minute walkthrough, including how to trigger the mock live-status update,
-is in [docs/DEMO.md](docs/DEMO.md).
+- [INTERVIEWER_GUIDE.md](INTERVIEWER_GUIDE.md) — technical project overview, flows, native parity, testing, and trade-offs for interviewers/reviewers.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — architecture layers, state management rationale, offline & realtime design.
+- [docs/DEMO.md](docs/DEMO.md) — 3-minute interactive walkthrough script.
 
 ## Known limitations
 
 - The repository ships with mock data only; there is no backend in this repo.
-- Native push, MapKit, and Keychain behaviour require an iOS simulator or
-  device. Other platforms fall back to in-memory/no-op implementations.
-- Remote push delivery needs an APNs-enabled provisioning profile. On the
-  simulator, use `xcrun simctl push` with the bundled payloads.
-- The CI evidence video is a short launch/push/deep-link capture; the full
-  walkthrough is recorded locally as described in the demo guide.
+- Native secure storage, location, and OS notification bridges run on iOS and Android. Desktop and web targets fall back to in-memory/no-op implementations.
+- Remote APNs/FCM delivery requires a signed provisioning profile or push server; simulator/emulator testing works via bundled in-app notifications (`Simulate … update`, `Test background push (5s)`) or iOS `xcrun simctl push`.
+- The CI evidence video is a short launch/push/deep-link capture; the full walkthrough is recorded locally as described in the demo guide.
